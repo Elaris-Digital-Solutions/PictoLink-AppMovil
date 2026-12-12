@@ -101,8 +101,33 @@ async function main() {
         record('push/subscribe guarda la fila a nombre de A', r4.status === 200 && filas?.length === 1 && filas[0].user_id === a.id,
             `status ${r4.status}, filas ${JSON.stringify(filas)}`);
 
+        // SEC-18: contacto de un solo lado (A tiene a B, B no tiene a A). Ni mensaje ni push.
+        const comoA = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } },
+        });
+        const escribirAB = () => comoA.from('messages').insert({ sender_id: a.id, receiver_id: b.id, content: 'hola' });
+        const m1 = await escribirAB();
+        record('SEC-18: mensaje a quien no me agendó → rechazado', m1.error?.code === '42501', `error ${m1.error?.code ?? 'ninguno'}`);
+        const r5a = await post('/api/push/send', token, { recipientId: b.id, body: 'prueba' });
+        record('SEC-18: push/send a quien no me agendó → 403', r5a.status === 403, `status ${r5a.status}`);
+
+        // Control: con el contacto recíproco, los dos pasan.
+        const { error: eReciproco } = await admin.from('contacts').insert({ user_id: b.id, contact_id: a.id, custom_name: 'A' });
+        if (eReciproco) throw new Error(`no se pudo crear el contacto B→A: ${eReciproco.message}`);
+        const m2 = await escribirAB();
+        record('SEC-18: mensaje entre contactos mutuos → aceptado', !m2.error, `error ${m2.error?.code}`);
         const r5 = await post('/api/push/send', token, { recipientId: b.id, body: 'prueba' });
-        record('push/send acepta notificar a un contacto', r5.status === 200 && r5.json?.ok === true, `status ${r5.status}, ${JSON.stringify(r5.json)}`);
+        record('push/send acepta notificar a un contacto mutuo', r5.status === 200 && r5.json?.ok === true, `status ${r5.status}, ${JSON.stringify(r5.json)}`);
+
+        // SEC-18, grupos: A en un grupo propio no puede notificar a B si B no es miembro.
+        const { data: grupo, error: eGrupo } = await admin.from('groups').insert({ name: 'G', created_by: a.id }).select('id').single();
+        if (eGrupo) throw new Error(`no se pudo crear el grupo: ${eGrupo.message}`);
+        await admin.from('group_members').insert({ group_id: grupo.id, user_id: a.id });
+        const r7a = await post('/api/push/send', token, { recipientId: b.id, groupId: grupo.id, body: 'prueba' });
+        record('SEC-18: push/send de grupo a quien no es miembro → 403', r7a.status === 403, `status ${r7a.status}`);
+        await admin.from('group_members').insert({ group_id: grupo.id, user_id: b.id });
+        const r7 = await post('/api/push/send', token, { recipientId: b.id, groupId: grupo.id, body: 'prueba' });
+        record('push/send de grupo a un miembro → 200', r7.status === 200, `status ${r7.status}`);
 
         // Control: un token alterado no puede pasar por bueno.
         const r6 = await post('/api/cloudinary/sign', `${token.slice(0, -4)}xxxx`);

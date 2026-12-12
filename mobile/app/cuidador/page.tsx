@@ -1028,6 +1028,7 @@ function ThreadPanel({ contact, onBack }: { contact: Contact; onBack: () => void
 
     const [text, setText]               = useState('');
     const [isTranslating, setIsTranslating] = useState(false);
+    const [sendError, setSendError]     = useState('');
     const bottomRef                     = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -1045,12 +1046,16 @@ function ThreadPanel({ contact, onBack }: { contact: Contact; onBack: () => void
         const t = text.trim();
         if (!t || !profile?.id || !contact.contact_id) return;
         setIsTranslating(true);
+        setSendError('');
+        let pictos;
         try {
             const hfRes = await textToPictos(t);
-            const pictos = hfRes.pictograms.map((p: any) => ({ id: p.id.toString(), label: p.labels?.es || '?', arasaacId: p.id, color: '#FFF0E8' }));
+            pictos = hfRes.pictograms.map((p: any) => ({ id: p.id.toString(), label: p.labels?.es || '?', arasaacId: p.id, color: '#FFF0E8' }));
+        } catch (e) { console.error('[Cuidador Send]', e); setIsTranslating(false); return; }
+        try {
             await sendMessage(pictos, t, profile.id, contact.contact_id);
             setText('');
-        } catch (e) { console.error('[Cuidador Send]', e); }
+        } catch (e) { setSendError((e as Error).message); }
         finally { setIsTranslating(false); }
     }, [text, profile?.id, contact.contact_id, sendMessage]);
 
@@ -1075,6 +1080,7 @@ function ThreadPanel({ contact, onBack }: { contact: Contact; onBack: () => void
                 <div ref={bottomRef} />
             </div>
 
+            {sendError && <p role="alert" className="flex-shrink-0 px-4 pt-2 text-sm text-red-500 font-medium bg-white">{sendError}</p>}
             <div className="flex-shrink-0 flex items-center gap-2 px-3 py-3 bg-white border-t border-[#FFD5BF]">
                 <input type="text" value={text} onChange={e => setText(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}

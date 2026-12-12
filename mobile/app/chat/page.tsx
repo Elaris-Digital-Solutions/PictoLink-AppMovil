@@ -359,6 +359,7 @@ function ThreadPanel({ contact, onClose }: { contact: Contact; onClose: () => vo
     const profile = useProfileStore((s) => s.profile);
     const { speak } = useSpeech();
     const [replyText, setReplyText] = useState('');
+    const [sendError, setSendError] = useState('');
     const bottomRef = useRef<HTMLDivElement>(null);
 
     const thread = useMemo(
@@ -376,8 +377,10 @@ function ThreadPanel({ contact, onClose }: { contact: Contact; onClose: () => vo
     const handleReply = () => {
         const t = replyText.trim();
         if (!t || !profile?.id) return;
-        sendMessage([], t, profile.id, contact.contact_id);
-        setReplyText('');
+        setSendError('');
+        sendMessage([], t, profile.id, contact.contact_id)
+            .then(() => setReplyText(''))
+            .catch((e: Error) => setSendError(e.message));
     };
 
     return (
@@ -455,6 +458,7 @@ function ThreadPanel({ contact, onClose }: { contact: Contact; onClose: () => vo
                     <div ref={bottomRef} />
                 </div>
 
+                {sendError && <p role="alert" className="flex-shrink-0 px-4 pt-2 text-sm text-red-500 font-medium bg-[#FFF8F3]">{sendError}</p>}
                 <div className="flex-shrink-0 flex items-center gap-2 px-3 py-3 border-t border-[#FFD5BF] bg-[#FFF8F3]">
                     <input
                         type="text"
@@ -774,6 +778,7 @@ function ConversationBoard({
 }) {
     const [showThread, setShowThread] = useState(false);
     const [isTranslating, setIsTranslating] = useState(false);
+    const [sendError, setSendError] = useState('');
 
     const profile = useProfileStore((s) => s.profile);
     const setCurrentContact = useChatStore((s) => s.setCurrentContact);
@@ -815,12 +820,14 @@ function ConversationBoard({
     const handleSend = useCallback(async () => {
         if (sentence.length === 0 || !profile?.id || !contact.contact_id) return;
         setIsTranslating(true);
+        setSendError('');
         try {
             const content = sentence.map(p => p.label).join(' ');
             await sendMessage(sentence, content, profile.id, contact.contact_id);
             clearSentence();
         } catch (err) {
-            console.error('[AAC Send Error]', err);
+            // sendMessage ya registró el error crudo; aquí sólo el texto para el usuario.
+            setSendError((err as Error).message);
         } finally {
             setIsTranslating(false);
         }
@@ -847,6 +854,7 @@ function ConversationBoard({
                 </div>
                 <div className="bg-white border-t border-[#FFD5BF]/50">
                     <SentenceBar actionMode="messages" onSend={handleSend} isProcessing={isTranslating} />
+                    {sendError && <p role="alert" className="px-4 pb-2 text-sm text-red-500 font-medium">{sendError}</p>}
                 </div>
             </header>
 
