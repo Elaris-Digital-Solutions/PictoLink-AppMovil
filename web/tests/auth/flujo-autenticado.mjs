@@ -121,6 +121,10 @@ async function main() {
         const escribir = (de, para) => de.db.from('messages').insert({ sender_id: de.id, receiver_id: para.id, content: 'hola' });
         const m0 = await escribir(c, b);
         record('C→B mensaje sin vínculo → 42501', m0.error?.code === '42501', `error ${m0.error?.code ?? 'ninguno'}`);
+        const p0 = await post('/api/push/send', c.token, { recipientId: b.id, body: 'prueba' });
+        record('push/send C→B sin vínculo → 403', p0.status === 403, `status ${p0.status}`);
+        const busca = await post('/api/contacts/search', c.token, { email: b.email });
+        record('contacts/search ya no existe → 404', busca.status === 404, `status ${busca.status}`);
         const ci = await c.db.from('contacts').insert({ user_id: c.id, contact_id: b.id, custom_name: 'B' });
         record('C se agenda a B directo → 42501', ci.error?.code === '42501', `error ${ci.error?.code ?? 'ninguno'}`);
         const ic = await c.db.from('invite_codes').insert({ code: 'ABCDEFGHJK', created_by: c.id });
@@ -153,6 +157,8 @@ async function main() {
         record('A→B mensaje tras el canje → aceptado', !m1.error, `error ${m1.error?.code}`);
         const m1b = await escribir(b, a);
         record('B→A mensaje tras el canje → aceptado', !m1b.error, `error ${m1b.error?.code}`);
+        const p1 = await post('/api/push/send', a.token, { recipientId: b.id, body: 'prueba' });
+        record('push/send A→B (contactos por código) → 200', p1.status === 200 && p1.json?.ok === true, `status ${p1.status}, ${JSON.stringify(p1.json)}`);
 
         const usado = await canjear(c, kAB);
         record('segundo canje del mismo código → P0002', usado.error?.code === 'P0002', `error ${usado.error?.code ?? 'ninguno'}`);
@@ -209,6 +215,12 @@ async function main() {
             `data ${JSON.stringify(rgB.data)}, error ${rgB.error?.code}`);
         const mIB = await escribir(i, b);
         record('I→B mensaje directo (comparten grupo) → aceptado', !mIB.error, `error ${mIB.error?.code}`);
+        const pIB = await post('/api/push/send', i.token, { recipientId: b.id, body: 'prueba' });
+        record('push/send directo I→B (comparten grupo) → 200', pIB.status === 200, `status ${pIB.status}`);
+        const pgIB = await post('/api/push/send', i.token, { recipientId: b.id, groupId: g?.id, body: 'prueba' });
+        record('push/send de grupo I→B (miembros) → 200', pgIB.status === 200, `status ${pgIB.status}`);
+        const pgCB = await post('/api/push/send', c.token, { recipientId: b.id, groupId: g?.id, body: 'prueba' });
+        record('push/send de grupo C→B (C no es miembro) → 403', pgCB.status === 403, `status ${pgCB.status}`);
         const mCB = await escribir(c, b);
         record('C→B sigue rechazado → 42501', mCB.error?.code === '42501', `error ${mCB.error?.code ?? 'ninguno'}`);
         const gm = await b.db.from('group_messages').insert({ group_id: g?.id, sender_id: b.id, content: 'hola' });

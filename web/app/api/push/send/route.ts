@@ -40,7 +40,8 @@ export async function POST(req: NextRequest) {
     // Verify the caller is authorized to send this notification (SEC-18):
     //   - Group message: caller AND recipient must be members of the group. Service client
     //     because "own memberships" hides other people's rows.
-    //   - P2P message: mutual contacts, the same rule messages_insert enforces.
+    //   - P2P message: can_message (mutual contacts or a shared group, DEC-18), the same rule
+    //     messages_insert enforces.
     // This prevents push spam to arbitrary users.
     if (groupId) {
         const { data: members, error: membersErr } = await serviceSupabase
@@ -56,12 +57,12 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
         }
     } else {
-        const { data: mutual, error: mutualErr } = await supabase.rpc('is_mutual_contact', { other: recipientId });
-        if (mutualErr) {
-            console.error('[push/send] is_mutual_contact:', mutualErr.message);
+        const { data: allowed, error: allowedErr } = await supabase.rpc('can_message', { other: recipientId });
+        if (allowedErr) {
+            console.error('[push/send] can_message:', allowedErr.message);
             return NextResponse.json({ error: 'Internal error' }, { status: 500 });
         }
-        if (mutual !== true) {
+        if (allowed !== true) {
             return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
         }
     }
