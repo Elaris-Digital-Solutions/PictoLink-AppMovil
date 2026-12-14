@@ -52,10 +52,12 @@ nadie por correo ni por id.
 - **De un solo uso**, vencen a los **7 días**, y quien los generó puede anular los que no se usaron.
 - **Una institución genera varios de una vez** (hasta 50) para una clase: una lista, un código por
   alumno. Esto reemplaza el «código de clase reutilizable» que se habló en la conversación; ver §3.
-- **10 caracteres** de un alfabeto de 32 sin ambiguos (sin `0/O`, `1/I/L`), mostrados como
-  `XXXXX-XXXXX`, sin distinguir mayúsculas. Cálculo (supuestos, no mediciones: 100 intentos por
-  segundo durante 7 días y 1.000 códigos vivos a la vez): con 8 caracteres un atacante acierta
-  alguno con un 5,5 % de probabilidad; con 10, un 0,005 %.
+- **10 caracteres** de un alfabeto de 31 sin ambiguos (`ABCDEFGHJKMNPQRSTUVWXYZ23456789`: sin
+  `0/O`, `1/I/L`), mostrados como `XXXXX-XXXXX`, sin distinguir mayúsculas. Cálculo (supuestos, no
+  mediciones: 100 intentos por segundo durante 7 días y 1.000 códigos vivos a la vez): con 8
+  caracteres de un alfabeto de 32 un atacante acierta alguno con un 5,5 % de probabilidad; con
+  10 de 31, un 0,007 %. *(Corregido el 2026-12-14 al escribir el plan: decía «alfabeto de 32» y
+  «0,005 %», pero sacar `0 O 1 I L` deja 31.)*
   `# ponytail: sin límite de intentos por cuenta; agregarlo si los códigos vivos pasan de ~10.000.`
 - Quien creó el grupo **ve a los miembros y puede sacar a cualquiera** (ya existe
   `update_group_with_members` con `p_remove_ids`; se conserva esa parte).
@@ -85,7 +87,7 @@ de agregar otra: nunca se aplicó fuera del Supabase local.
   `expires_at`, `used_by`, `used_at`, `created_at`. RLS: el creador ve los suyos; nadie inserta ni
   actualiza directo (solo por las funciones).
 - **`create_invite_codes(p_group_id uuid default null, p_count int default 1)`**: `SECURITY
-  DEFINER`. Rechaza a `communicator`; con grupo, exige ser `created_by`; `p_count` entre 1 y 50.
+  DEFINER`. Solo `companion` o `institution` (un `user_type` nulo también se rechaza); con grupo, exige ser `created_by`; `p_count` entre 1 y 50.
 - **`redeem_invite_code(p_code text)`**: `SECURITY DEFINER`. Bloquea la fila (`FOR UPDATE`), exige
   que no esté usado ni vencido y que no lo canjee su creador. Con grupo, inserta en `group_members`;
   sin grupo, inserta las dos filas de `contacts` con `custom_name` desde `profiles.display_name`
@@ -93,7 +95,7 @@ de agregar otra: nunca se aplicó fuera del Supabase local.
   inexistente, usado o vencido: no se distingue cuál.
 - **`revoke_invite_code(p_code text)`**: el creador anula uno sin usar.
 - **`create_group(p_name text)`** reemplaza a `create_group_with_members`: rechaza a
-  `communicator`, inserta solo al creador.
+  lo que no sea `companion` o `institution`, inserta solo al creador.
 - **`update_group_with_members`** pierde `p_add_ids` y `p_add_emails`; conserva nombre,
   descripción, avatar y `p_remove_ids`. Se borra la firma vieja (si no, la vieja sigue invocable).
 - **`messages_insert`:** `sender_id = auth.uid() AND public.can_message(receiver_id)`, con
