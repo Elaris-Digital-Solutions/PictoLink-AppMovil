@@ -141,7 +141,7 @@ del atacante** (el error de `9a457ac`: meter a B al grupo con el admin escondía
 
 ## 8. Producción
 
-Sin usuarios desde 2026-07-29. Lo existente queda: las filas de contacto de un solo lado (2 de 22,
+*(Corregido el 2026-12-14, después del PR #27: lo existente **no** queda. Se borran todos los contactos y las membresías que no son del creador con `supabase/manual/2026-12-14_dec18_limpieza_vinculos_produccion.sql`, porque ningún vínculo viejo nació de un código. Lo que sigue era la idea original.)* Sin usuarios desde 2026-07-29. Lo existente queda: las filas de contacto de un solo lado (2 de 22,
 sin mensajes) dejan de permitir mensajes, y los grupos actuales conservan sus miembros. La
 migración se aplica a mano, por Alejandro, después del Supabase local; nunca al mergear.
 
