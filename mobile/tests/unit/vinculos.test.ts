@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatearCodigo, mensajeDeVinculo, normalizarCodigo } from '@/lib/vinculos';
+import { formatearCodigo, mensajeDeVinculo, normalizarCodigo, puedeGenerar } from '@/lib/vinculos';
 
 // DEC-18: el código se escribe a mano en el teléfono de la persona, y el error nunca es el crudo.
 describe('códigos de vínculo', () => {
@@ -26,5 +26,14 @@ describe('códigos de vínculo', () => {
         for (const e of [{ code: '08006', message: crudo }, new Error(crudo), null]) {
             expect(mensajeDeVinculo(e)).toBe('No se pudo completar. Inténtalo de nuevo.');
         }
+    });
+
+    // Revisión final: los adultos también canjean (unirse a la familia o a la clase), así que
+    // «Agregar contacto» les muestra generar Y ingresar; la persona sólo ingresa.
+    it('generan códigos sólo cuidador e institución', () => {
+        expect(puedeGenerar('companion')).toBe(true);
+        expect(puedeGenerar('institution')).toBe(true);
+        expect(puedeGenerar('communicator')).toBe(false);
+        expect(puedeGenerar(undefined)).toBe(false);
     });
 });

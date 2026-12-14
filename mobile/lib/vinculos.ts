@@ -21,6 +21,11 @@ export function formatearCodigo(code: string): string {
     return `${code.slice(0, 5)}-${code.slice(5)}`;
 }
 
+/** Igual que la base (create_invite_codes, create_group): sólo cuidador e institución. */
+export function puedeGenerar(userType: string | null | undefined): boolean {
+    return userType === 'companion' || userType === 'institution';
+}
+
 export function mensajeDeVinculo(e: unknown): string {
     const code = (e as { code?: unknown } | null)?.code;
     if (code === 'P0002') return 'Ese código no sirve: puede estar mal escrito, vencido o ya usado.';

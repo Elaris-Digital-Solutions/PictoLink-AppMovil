@@ -11,7 +11,7 @@ import { Loader2, Trash2, X } from 'lucide-react';
 import { getSupabase } from '@/lib/supabase/client';
 import { useProfileStore } from '@/lib/store/useProfileStore';
 import { IngresarCodigo } from '@/components/IngresarCodigo';
-import { anularCodigo, formatearCodigo, generarCodigos, mensajeDeVinculo } from '@/lib/vinculos';
+import { anularCodigo, formatearCodigo, generarCodigos, mensajeDeVinculo, puedeGenerar } from '@/lib/vinculos';
 
 type Codigo = { code: string; expires_at: string };
 
@@ -96,7 +96,10 @@ export function GenerarCodigos({ groupId, conCantidad }: { groupId?: string; con
     );
 }
 
-/** «Agregar contacto»: quien puede generar, genera; la persona sólo ingresa (DEC-18). */
+/**
+ * «Agregar contacto» (DEC-18). Cuidador e institución dan un código Y pueden ingresar uno: es su
+ * único lugar para canjear, porque AppShell los saca de /settings. La persona sólo ingresa.
+ */
 export function AgregarContactoModal({ onClose }: { onClose: () => void }) {
     const userType = useProfileStore((s) => s.profile?.user_type);
     return (
@@ -109,7 +112,14 @@ export function AgregarContactoModal({ onClose }: { onClose: () => void }) {
                         <X size={18} />
                     </button>
                 </div>
-                {userType === 'communicator' ? <IngresarCodigo /> : <GenerarCodigos conCantidad={false} />}
+                {puedeGenerar(userType) && (
+                    <>
+                        <h3 className="text-sm font-bold text-gray-700">Dar un código</h3>
+                        <GenerarCodigos conCantidad={false} />
+                        <h3 className="text-sm font-bold text-gray-700 pt-2 border-t border-[#FFE2D0]">Tengo un código</h3>
+                    </>
+                )}
+                <div className="-mx-5"><IngresarCodigo /></div>
             </div>
         </div>
     );
