@@ -96,14 +96,13 @@ interface ChatStore {
  * SEC-18: qué lee el usuario cuando un mensaje no sale. Nunca e.message: el error de PostgREST
  * nombra la tabla y la política.
  *
- * Desde SEC-18, `messages_insert` rechaza con code '42501' (RLS) si el otro todavía no te agregó
- * como contacto. Es un caso esperado, no una falla: el costo aceptado de la decisión del
- * 2026-11-21 es que B no se entera hasta que agrega a A. Cualquier otro code es una falla real
- * (red, sesión vencida, base caída).
+ * Desde DEC-18, `messages_insert` rechaza con code '42501' (RLS) si no están vinculados: ni
+ * contactos por código ni miembros de un mismo grupo. Es un caso esperado, no una falla.
+ * Cualquier otro code es una falla real (red, sesión vencida, base caída).
  */
 export function mensajeDeEnvio(e: unknown): string {
     if ((e as { code?: unknown } | null)?.code === '42501') {
-        return 'Todavía no puedes escribirle: esta persona tiene que agregarte como contacto.';
+        return 'Todavía no están vinculados: pídele un código a esta persona o a su familia.';
     }
     return 'No se pudo enviar el mensaje. Inténtalo de nuevo.';
 }
