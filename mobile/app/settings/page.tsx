@@ -5,17 +5,19 @@
  *
  * - Selección de voz TTS
  * - Velocidad de habla
+ * - Ingresar código de vínculo (DEC-18)
  * - Cerrar sesión
  */
 
 import { useState, useMemo } from 'react';
 import { useRouter } from '@/lib/navigation';
-import { Volume2, Check, Play, Languages, LogOut } from 'lucide-react';
+import { Volume2, Check, Play, Languages, LogOut, KeyRound } from 'lucide-react';
 import { useProfileStore } from '@/lib/store/useProfileStore';
 import { useSpeech } from '@/lib/hooks/useSpeech';
 import { langName } from '@/lib/utils/translate';
 import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
+import { IngresarCodigo } from '@/components/IngresarCodigo';
 
 const BRAND = '#FF8844';
 const BRAND_DARK = '#C85F27';
@@ -186,6 +188,11 @@ export default function SettingsPage() {
                             {isSpeaking ? <Volume2 size={16} /> : <Play size={14} />}
                         </div>
                     </button>
+                </Section>
+
+                {/* DEC-18: contactos y grupos se agregan con un código */}
+                <Section icon={KeyRound} title="Ingresar código">
+                    <IngresarCodigo />
                 </Section>
 
                 {/* Sign out */}

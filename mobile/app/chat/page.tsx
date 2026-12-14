@@ -36,7 +36,6 @@ import { AACBoard } from '@/components/board/AACBoard';
 import { getPictoImageUrl, getPathNodes } from '@/lib/pictograms/catalog';
 import type { PictoNode } from '@/types';
 import { cn } from '@/lib/utils';
-import { ContactForm } from '@/components/ContactForm';
 
 const BRAND_ORANGE = '#FF8844';
 const BRAND_ORANGE_DARK = '#C85F27';
@@ -590,12 +589,10 @@ function ContactGrid({ onSelectContact, onSelectGroup }: {
 }) {
     const contacts = useContactStore((s) => s.contacts);
     const isLoading = useContactStore((s) => s.isLoading);
-    const { addContact } = useContactStore();
     const profile = useProfileStore((s) => s.profile);
     const summary = useChatStore((s) => s.summary);
     const groups = useGroupStore((s) => s.groups);
     const groupSummary = useGroupStore((s) => s.groupSummary);
-    const [showAddContact, setShowAddContact] = useState(false);
 
     const unifiedList = useMemo(() => {
         type Item =
@@ -619,12 +616,6 @@ function ContactGrid({ onSelectContact, onSelectGroup }: {
         ];
         return items.sort((a, b) => b.ts - a.ts);
     }, [contacts, groups, summary, groupSummary]);
-
-    async function handleAddContact(data: Omit<Contact, 'id'>) {
-        if (!profile?.id) return;
-        await addContact(data, profile.id);
-        setShowAddContact(false);
-    }
 
     function timeStr(ts: string) {
         return new Date(ts).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
@@ -655,9 +646,8 @@ function ContactGrid({ onSelectContact, onSelectGroup }: {
                     <div className="flex flex-col items-center justify-center gap-3 py-10 text-gray-400">
                         <UserRound size={48} className="opacity-20" />
                         <p className="text-sm font-semibold">No tienes contactos aún</p>
-                        <button onClick={() => setShowAddContact(true)} className="text-sm font-bold text-[#FF8844] underline">
-                            Añadir el primero
-                        </button>
+                        {/* DEC-18: la persona no agrega contactos; quien la acompaña ingresa un código en Ajustes. */}
+                        <p className="text-sm text-center px-6">Para agregar contactos, ingresa un código en Ajustes.</p>
                     </div>
                 ) : (
                     unifiedList.map((item) => {
@@ -758,9 +748,6 @@ function ContactGrid({ onSelectContact, onSelectGroup }: {
             </div>
         </div>
 
-        {showAddContact && (
-            <ContactForm onSave={handleAddContact} onCancel={() => setShowAddContact(false)} />
-        )}
         </>
     );
 }

@@ -25,7 +25,8 @@ import { deleteFromCloudinary } from '@/lib/cloudinary';
 import { textToPictos } from '@/lib/ai/picto-nlp';
 import { useSpeech } from '@/lib/hooks/useSpeech';
 import { cn } from '@/lib/utils';
-import { ContactForm } from '@/components/ContactForm';
+import { AgregarContactoModal, GenerarCodigos } from '@/components/GenerarCodigos';
+import { mensajeDeVinculo } from '@/lib/vinculos';
 
 const BRAND        = '#FF8844';
 const BRAND_DARK   = '#C85F27';
@@ -499,8 +500,8 @@ function GroupSettingsModal({
     const [removedIds,  setRemovedIds]  = useState<string[]>([]);
     const visibleMembers = group.memberProfiles.filter(m => !removedIds.includes(m.id));
 
-    // Add members by email
-    const [addEmails,   setAddEmails]   = useState<string[]>(['']);
+    // DEC-18: se entra con un código; las instituciones generan varios de una vez.
+    const userType = useProfileStore(s => s.profile?.user_type);
 
     const [isSaving,   setIsSaving]    = useState(false);
     const [isLeaving,  setIsLeaving]   = useState(false);
@@ -513,26 +514,16 @@ function GroupSettingsModal({
         if (!name.trim()) { setError('El nombre del grupo es requerido'); return; }
         setIsSaving(true); setError('');
         try {
-            const sb = getSupabase();
-
-            // Pass emails directly to the RPC — server-side resolution avoids
-            // the silent-failure round-trip through get_user_id_by_email.
-            const cleanEmails = addEmails
-                .map(e => e.trim().toLowerCase())
-                .filter(e => e.length > 0);
-
-            const { error: rpcErr } = await (sb as any)
+            const { error: rpcErr } = await getSupabase()
                 .rpc('update_group_with_members', {
                     p_group_id:    group.id,
                     p_name:        name.trim(),
                     p_description: description.trim() || null,
                     p_avatar_url:  avatarUrl,
-                    p_add_ids:     [],
-                    p_add_emails:  cleanEmails,
                     p_remove_ids:  removedIds,
                 });
 
-            if (rpcErr) { setError(rpcErr.message); return; }
+            if (rpcErr) { console.error('[groups] update:', rpcErr.code); setError(mensajeDeVinculo(rpcErr)); return; }
 
             // Destroy the old avatar in Cloudinary if it was replaced or removed.
             // Fire-and-forget — storage leak is acceptable vs blocking the UI.
@@ -541,8 +532,9 @@ function GroupSettingsModal({
             }
 
             onGroupUpdated('updated');
-        } catch (e: any) {
-            setError(e?.message ?? 'Error al guardar');
+        } catch (e: unknown) {
+            console.error('[groups] update:', (e as { code?: unknown } | null)?.code);
+            setError(mensajeDeVinculo(e));
         } finally {
             setIsSaving(false);
         }
@@ -554,10 +546,11 @@ function GroupSettingsModal({
         try {
             const { error: rpcErr } = await (getSupabase() as any)
                 .rpc('leave_group', { p_group_id: group.id });
-            if (rpcErr) { setError(rpcErr.message); return; }
+            if (rpcErr) { console.error('[groups] leave:', rpcErr.code); setError(mensajeDeVinculo(rpcErr)); return; }
             onGroupUpdated('left');
-        } catch (e: any) {
-            setError(e?.message ?? 'Error al salir del grupo');
+        } catch (e: unknown) {
+            console.error('[groups] leave:', (e as { code?: unknown } | null)?.code);
+            setError(mensajeDeVinculo(e));
         } finally {
             setIsLeaving(false);
         }
@@ -569,7 +562,7 @@ function GroupSettingsModal({
         try {
             const { error: rpcErr } = await (getSupabase() as any)
                 .rpc('delete_group', { p_group_id: group.id });
-            if (rpcErr) { setError(rpcErr.message); return; }
+            if (rpcErr) { console.error('[groups] delete:', rpcErr.code); setError(mensajeDeVinculo(rpcErr)); return; }
 
             // Destroy the group avatar from Cloudinary now that the group is gone.
             if (group.avatarUrl) {
@@ -577,8 +570,9 @@ function GroupSettingsModal({
             }
 
             onGroupUpdated('deleted');
-        } catch (e: any) {
-            setError(e?.message ?? 'Error al eliminar el grupo');
+        } catch (e: unknown) {
+            console.error('[groups] delete:', (e as { code?: unknown } | null)?.code);
+            setError(mensajeDeVinculo(e));
         } finally {
             setIsDeleting(false);
         }
@@ -758,40 +752,14 @@ function GroupSettingsModal({
                         </div>
                     </div>
 
-                    {/* ── Add members (creator only) ──────────────────────── */}
+                    {/* ── Codes to join (creator only, DEC-18) ────────────── */}
                     {isCreator && (
                         <div className="flex flex-col gap-2">
                             <label className="text-sm font-bold text-gray-700 flex items-center gap-1.5">
                                 <UserPlus size={14} className="text-[#C85F27]" />
                                 Agregar miembros
                             </label>
-                            {addEmails.map((email, i) => (
-                                <div key={i} className="flex gap-2 items-center">
-                                    <input
-                                        value={email}
-                                        onChange={e => {
-                                            const n = [...addEmails]; n[i] = e.target.value; setAddEmails(n);
-                                        }}
-                                        placeholder="correo@ejemplo.com"
-                                        type="email"
-                                        className="flex-1 h-10 border border-[#FFD5BF] rounded-xl px-3 text-sm outline-none focus:border-[#FF8844]"
-                                    />
-                                    {addEmails.length > 1 && (
-                                        <button
-                                            onClick={() => setAddEmails(addEmails.filter((_, j) => j !== i))}
-                                            className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-red-400"
-                                        >
-                                            <X size={14} />
-                                        </button>
-                                    )}
-                                </div>
-                            ))}
-                            <button
-                                onClick={() => setAddEmails([...addEmails, ''])}
-                                className="text-sm font-bold self-start hover:underline text-[#4B6BC8]"
-                            >
-                                + Añadir otro correo
-                            </button>
+                            <GenerarCodigos groupId={group.id} conCantidad={userType === 'institution'} />
                         </div>
                     )}
 
@@ -872,36 +840,21 @@ function GroupSettingsModal({
 
 function GroupCreateModal({ onSave, onCancel }: { onSave: (g: Group) => void; onCancel: () => void }) {
     const [name,       setName]       = useState('');
-    const [emails,     setEmails]     = useState(['']);
     const [isCreating, setIsCreating] = useState(false);
     const [error,      setError]      = useState('');
     const profile          = useProfileStore(s => s.profile);
     const loadGroups       = useGroupStore(s => s.loadGroups);
     const loadGroupSummary = useGroupStore(s => s.loadGroupSummary);
 
+    // DEC-18: el grupo nace sólo con su creador; se entra con los códigos de los ajustes del grupo.
     async function handleCreate() {
         if (!name.trim()) { setError('El nombre del grupo es requerido'); return; }
         setIsCreating(true); setError('');
         try {
-            const sb = getSupabase();
-
-            // Pass emails directly to the RPC — server-side resolution.
-            // The previous client-side lookup via get_user_id_by_email returned
-            // null silently in some configurations and the email never made it.
-            const cleanEmails = emails
-                .map(e => e.trim().toLowerCase())
-                .filter(e => e.length > 0);
-
-            // ── Create group + members via SECURITY DEFINER function ─────────
-            const { data: group, error: createErr } = await (sb as any)
-                .rpc('create_group_with_members', {
-                    p_name:          name.trim(),
-                    p_member_ids:    [],
-                    p_member_emails: cleanEmails,
-                });
-
+            const { data: group, error: createErr } = await getSupabase().rpc('create_group', { p_name: name.trim() });
             if (createErr || !group) {
-                setError(createErr?.message ?? 'Error al crear el grupo');
+                console.error('[groups] create_group:', createErr?.code);
+                setError(mensajeDeVinculo(createErr));
                 return;
             }
 
@@ -930,26 +883,7 @@ function GroupCreateModal({ onSave, onCancel }: { onSave: (g: Group) => void; on
                     <label className="text-sm font-bold text-gray-700">Nombre del grupo</label>
                     <input value={name} onChange={e => setName(e.target.value)} placeholder="Ej: Familia García" autoFocus
                         className="h-11 border border-[#FFD5BF] rounded-xl px-4 text-sm outline-none focus:border-[#FF8844]" />
-                </div>
-
-                <div className="flex flex-col gap-2">
-                    <label className="text-sm font-bold text-gray-700">Miembros <span className="text-gray-400 font-normal">(correo electrónico)</span></label>
-                    {emails.map((email, i) => (
-                        <div key={i} className="flex gap-2 items-center">
-                            <input value={email} onChange={e => { const n = [...emails]; n[i] = e.target.value; setEmails(n); }}
-                                placeholder="correo@ejemplo.com" type="email"
-                                className="flex-1 h-10 border border-[#FFD5BF] rounded-xl px-3 text-sm outline-none focus:border-[#FF8844]" />
-                            {emails.length > 1 && (
-                                <button onClick={() => setEmails(emails.filter((_, j) => j !== i))}
-                                    className="w-9 h-9 flex items-center justify-center text-gray-400 hover:text-red-400">
-                                    <X size={16} />
-                                </button>
-                            )}
-                        </div>
-                    ))}
-                    <button onClick={() => setEmails([...emails, ''])} className="text-sm font-bold self-start hover:underline" style={{ color: GROUP_COLOR }}>
-                        + Añadir correo
-                    </button>
+                    <p className="text-xs text-gray-500">Después, en los ajustes del grupo, generas los códigos para que entren los demás.</p>
                 </div>
 
                 {error && <p className="text-sm text-red-500 font-medium">{error}</p>}
@@ -1255,7 +1189,7 @@ function NoChat() {
 export default function CuidadorPage() {
     const contacts          = useContactStore(s => s.contacts);
     const isLoadingContacts = useContactStore(s => s.isLoading);
-    const { addContact, loadContacts, subscribeToContacts, unsubscribeFromContacts } = useContactStore();
+    const { loadContacts, subscribeToContacts, unsubscribeFromContacts } = useContactStore();
 
     const groups = useGroupStore(s => s.groups);
     const {
@@ -1296,12 +1230,6 @@ export default function CuidadorPage() {
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [profile?.id]);
-
-    async function handleAddContact(data: Omit<Contact, 'id'>) {
-        if (!profile?.id) return;
-        await addContact(data, profile.id);
-        setShowAddContact(false);
-    }
 
     function handleGroupCreated(group: Group) {
         setShowCreateGroup(false);
@@ -1359,9 +1287,7 @@ export default function CuidadorPage() {
                 )}
             </div>
 
-            {showAddContact && (
-                <ContactForm onSave={handleAddContact} onCancel={() => setShowAddContact(false)} />
-            )}
+            {showAddContact && <AgregarContactoModal onClose={() => setShowAddContact(false)} />}
             {showCreateGroup && (
                 <GroupCreateModal onSave={handleGroupCreated} onCancel={() => setShowCreateGroup(false)} />
             )}
