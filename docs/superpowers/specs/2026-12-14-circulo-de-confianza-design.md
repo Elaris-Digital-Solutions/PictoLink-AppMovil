@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-12-14
 **Rama:** `fix/sec-18-contacto-reciproco` (sobre el commit local `9a457ac`, que nunca se subió)
-**Estado:** aprobado por Alejandro el 2026-12-14; sin implementar
+**Estado:** aprobado por Alejandro el 2026-12-14; implementado en el Supabase local el mismo día, sin aplicar en producción
 **Cierra:** `SEC-18` (incluido el hueco de grupos) y `SEC-10`. **Registra:** `DEC-18`.
 **Fuente de verdad del estado del proyecto:** `ESTADO-DEL-PROYECTO.md`. Este documento describe
 el diseño; si discrepan sobre qué está hecho, manda el `ESTADO`.

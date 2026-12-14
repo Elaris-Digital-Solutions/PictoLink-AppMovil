@@ -232,3 +232,24 @@ expect(mensajeDeEnvio({ code: '42501', message: crudo })).toBe('Todavía no est�
 - [ ] **Step 1: Escribir las dos cosas** con las cifras copiadas de la salida de los comandos, no de memoria.
 - [ ] **Step 2: Commit** (con OK) — `git commit -m "docs(dec-18): estado y plan tras implementar"`
 - [ ] **Step 3: Entregar a Alejandro** los comandos de PowerShell para subir la rama y abrir el PR a `develop` (cuerpo en un archivo, `--body-file` con ruta absoluta). Aplicar la migración en producción queda para después del merge, a mano.
+
+---
+
+## Correcciones que trajo ejecutarlo (2026-12-14)
+
+- **Task 1:** las comprobaciones de `contacts/search` salieron de `test:auth` aquí y no en Task 2: al borrar `get_user_id_by_email`, la ruta deja de encontrar. El preflight de CORS pasó a `cloudinary/sign`. «Usado» se marca con `used_at`, no con `used_by` (que es `ON DELETE SET NULL` y haría revivir el código). `update_group_with_members` da el mismo `42501` para grupo inexistente y ajeno.
+- **Task 2:** también se actualizó `web/lib/supabase/types.ts` (a mano). El typecheck falló primero por tipos viejos que `.next` generó para la ruta borrada; es caché local, no el código.
+- **Task 4:** un solo `AgregarContactoModal` para el panel del cuidador y `/dashboard`. Se borró `addContact` del store. Los errores de salir, borrar y editar un grupo dejaron de mostrar `e.message`.
+- **Revisión final — error del plan:** Task 4 daba por hecho que `/settings` era accesible para toda cuenta, pero `AppShell` saca de ahí a cuidadores e instituciones. Sin arreglarlo, ningún adulto podía ingresar un código. Arreglado: «Agregar contacto» muestra «Dar un código» y «Tengo un código» (`puedeGenerar`, con test).
+- **Sin hacer:** Task 4 Step 3, la prueba en el teléfono.
+
+
+### Menores de la revisión final, sin hacer a propósito
+
+- El texto del `42501` («Esta cuenta no puede generar códigos.») también sale al crear o editar un grupo, o al canjear sin sesión.
+- En `cuidador/page.tsx`, si `textToPictos` falla, el `catch` solo loguea y el usuario no ve nada (ya estaba antes, en código que se tocó).
+- `push/send` responde 500 a un `groupId` o `recipientId` que no es uuid; debería ser 400, porque es una entrada inválida.
+- La prueba de carrera no garantiza que los dos canjes se solapen. Se puede reforzar con `UPDATE … AND used_at IS NULL` y `FOUND`.
+- `invite_codes` no tiene limpieza ni tope de códigos vivos por cuenta, ni índices en `created_by` y `group_id`.
+- `web/supabase/schema.sql` y `rpc_get_user_by_email.sql` recrean las funciones viejas (anotado en `SEC-10`).
+- `SEC-5` es más amplio: el receptor también reescribe `sender_id` (anotado en el `ESTADO`).
