@@ -241,7 +241,46 @@ expect(mensajeDeEnvio({ code: '42501', message: crudo })).toBe('Todavía no est�
 - **Task 2:** también se actualizó `web/lib/supabase/types.ts` (a mano). El typecheck falló primero por tipos viejos que `.next` generó para la ruta borrada; es caché local, no el código.
 - **Task 4:** un solo `AgregarContactoModal` para el panel del cuidador y `/dashboard`. Se borró `addContact` del store. Los errores de salir, borrar y editar un grupo dejaron de mostrar `e.message`.
 - **Revisión final — error del plan:** Task 4 daba por hecho que `/settings` era accesible para toda cuenta, pero `AppShell` saca de ahí a cuidadores e instituciones. Sin arreglarlo, ningún adulto podía ingresar un código. Arreglado: «Agregar contacto» muestra «Dar un código» y «Tengo un código» (`puedeGenerar`, con test).
-- **Sin hacer:** Task 4 Step 3, la prueba en el teléfono.
+- ~~**Sin hacer:** Task 4 Step 3, la prueba en el teléfono.~~ **Hecha el 2026-12-15**, ver abajo.
+
+## Prueba en el teléfono (2026-12-15)
+
+**Contra qué servidor (decisión de Alejandro, 2026-12-15):** el Supabase local, no producción. Un APK
+compilado sin más apunta entero a producción (`NEXT_PUBLIC_SUPABASE_URL` sale de `web/.env.local`
+y `VITE_API_URL` de `mobile/.env.production`), y producción no tiene la migración. Se usó el
+procedimiento de la corrección 16 del plan del bloque E: APK de **debug** con las variables locales
+en el proceso, `adb reverse` de 3000 y 54521, `next dev` en `web/`, y la app en el navegador de la PC
+(`vite`, puerto 5173) como segunda cuenta. **Medido en `dist/`** antes de instalar: `localhost:54521`
+2, `localhost:3000` 1, hosts de producción 0. Para instalarlo hubo que desinstalar el APK de release
+del HONOR (firma distinta), con OK de Alejandro. Cuentas creadas en la base local con el mismo perfil
+que escribe el onboarding: cuidador, persona, institución y otro adulto.
+
+**Error del plan, encontrado aquí y no por los tests ni por la revisión:** Task 4 puso «Ingresar
+código» en `mobile/app/settings/page.tsx`, pero la pestaña «Ajustes» de la persona abre
+`/settings/aac` (`components/layout/TopBar.tsx:14`) y **ningún enlace de la app lleva a `/settings`**.
+La persona no tenía dónde ingresar un código, aunque Mensajes le dice «ingresa un código en Ajustes».
+Mismo género que el de `AppShell` de la revisión final: el componente está bien y la ruta no es la que
+el usuario alcanza. **Arreglado:** la sección pasa a `settings/aac/page.tsx` y `settings/page.tsx`
+vuelve a ser idéntico al de `develop` (queda como código muerto, anotado en `QA-2`). Gate de `mobile/`
+después: typecheck 0, lint 0 errores y 80 avisos, unitarios 33 OK + 1 todo.
+
+**Resultado, cada paso visto en pantalla (captura o texto leído del WebView por CDP) y en la base local:**
+
+| Paso | Resultado |
+|---|---|
+| Cuidador genera código de contacto (PC) | `XNBC5-FRMZU`, vence 22/12/2026 |
+| Otro adulto lo ingresa en minúsculas desde «Agregar contacto» → «Tengo un código» (teléfono) | «Quedaste vinculado con Cuidador.»; 2 filas mutuas en `contacts`; el cuidador ve a «Otro adulto» |
+| El mismo código otra vez | «Ese código no sirve: puede estar mal escrito, vencido o ya usado.»; `contacts` sigue en 2 |
+| Institución crea «Clase 3B» y genera 3 códigos (PC) | 3 códigos vivos |
+| Otro adulto canjea uno sin guion y en minúsculas (teléfono) | «Te uniste a Clase 3B.»; 2 miembros; 1 código usado y 2 vivos |
+| **Con el arreglo:** la persona ingresa un código de contacto en Ajustes, en minúsculas | `/settings/aac`, «Quedaste vinculado con Cuidador.»; 2 filas mutuas más (4 en total) |
+| La persona canjea un código del grupo, y lo repite | «Te uniste a Clase 3B.» (3 miembros); la segunda vez, el mensaje genérico |
+| La persona le escribe al cuidador con un pictograma | `messages` 201 («tú», con su pictograma); `push/send` 200 con `can_message`; el cuidador lo ve en la PC con 1 sin leer |
+
+**Lo que no prueba:** los mensajes de texto entre adultos, porque el HF Space estaba caído (`BUG-12`):
+el envío se corta en `textToPictos` y no guarda nada; el push no se recibió en el teléfono (sin
+claves de push reales); ni el APK de release, ni producción. Las capturas son del HONOR `ALT_NX3`.
+Un control negativo de `can_message` por la UI no se hizo (lo cubre `test:auth`).
 
 
 ### Menores de la revisión final, sin hacer a propósito
