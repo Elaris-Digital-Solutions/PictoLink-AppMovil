@@ -67,17 +67,36 @@ async function post(ruta, token, body) {
     return { status: res.status, json, acao: res.headers.get('access-control-allow-origin') };
 }
 
+const comoCliente = (token) => createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } },
+});
+
+// Un usuario con perfil y sesión. El perfil lo crea el admin porque lo crea el onboarding, no
+// el registro; el tipo de cuenta decide quién genera códigos y crea grupos (DEC-18).
+async function crearCuenta(etiqueta, userType) {
+    const u = await crearUsuario(etiqueta);
+    const { error } = await admin.from('profiles').insert({ id: u.id, display_name: etiqueta.toUpperCase(), user_type: userType });
+    if (error) throw new Error(`no se pudo crear el perfil de ${etiqueta}: ${error.message}`);
+    u.token = await iniciarSesion(u);
+    u.db = comoCliente(u.token);
+    return u;
+}
+
+const FORMATO_CODIGO = /^[A-HJKMNP-Z2-9]{10}$/;
+
 async function main() {
-    const a = await crearUsuario('a');
-    const b = await crearUsuario('b');
+    const usuarios = [];
     try {
-        const token = await iniciarSesion(a);
-        // A tiene a B como contacto: push/send sólo deja notificar a contactos.
-        const { error: eContacto } = await admin.from('contacts').insert({ user_id: a.id, contact_id: b.id, custom_name: 'B' });
-        if (eContacto) throw new Error(`no se pudo crear el contacto: ${eContacto.message}`);
+        // DEC-18: a companion, b la persona (communicator), c un desconocido, i una institución.
+        // Ningún contacto ni miembro se crea con el admin: todo va por el camino de cualquiera.
+        const a = await crearCuenta('a', 'companion'); usuarios.push(a);
+        const b = await crearCuenta('b', 'communicator'); usuarios.push(b);
+        const c = await crearCuenta('c', 'companion'); usuarios.push(c);
+        const i = await crearCuenta('i', 'institution'); usuarios.push(i);
+        const token = a.token;
 
         // CORS: el WebView pregunta antes de mandar Authorization desde otro origen.
-        const pre = await fetch(`${BASE}/api/contacts/search`, {
+        const pre = await fetch(`${BASE}/api/cloudinary/sign`, {
             method: 'OPTIONS',
             headers: { Origin: ORIGEN_APP, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type' },
         });
@@ -85,12 +104,9 @@ async function main() {
         record('CORS preflight', pre.headers.get('access-control-allow-origin') === ORIGEN_APP && permitidas.includes('authorization'),
             `status ${pre.status}, allow-origin ${pre.headers.get('access-control-allow-origin')}, allow-headers "${permitidas}"`);
 
-        const r1 = await post('/api/contacts/search', token, { email: b.email });
-        record('contacts/search encuentra a B', r1.status === 200 && r1.json?.contactId === b.id, `status ${r1.status}`);
-        record('contacts/search responde CORS', r1.acao === ORIGEN_APP, `allow-origin ${r1.acao}`);
-
         const r2 = await post('/api/cloudinary/sign', token);
         record('cloudinary/sign firma la carpeta de A', r2.status === 200 && r2.json?.folder === `users/${a.id}`, `status ${r2.status}, folder ${r2.json?.folder}`);
+        record('cloudinary/sign responde CORS', r2.acao === ORIGEN_APP, `allow-origin ${r2.acao}`);
 
         const r3 = await post('/api/cloudinary/delete', token, { publicId: `users/${b.id}/ajena` });
         record('cloudinary/delete niega borrar lo de B', r3.status === 403, `status ${r3.status}`);
@@ -101,15 +117,138 @@ async function main() {
         record('push/subscribe guarda la fila a nombre de A', r4.status === 200 && filas?.length === 1 && filas[0].user_id === a.id,
             `status ${r4.status}, filas ${JSON.stringify(filas)}`);
 
-        const r5 = await post('/api/push/send', token, { recipientId: b.id, body: 'prueba' });
-        record('push/send acepta notificar a un contacto', r5.status === 200 && r5.json?.ok === true, `status ${r5.status}, ${JSON.stringify(r5.json)}`);
+        // ── DEC-18: sin vínculo, nada ──────────────────────────────────────────────────────────
+        const escribir = (de, para) => de.db.from('messages').insert({ sender_id: de.id, receiver_id: para.id, content: 'hola' });
+        const m0 = await escribir(c, b);
+        record('C→B mensaje sin vínculo → 42501', m0.error?.code === '42501', `error ${m0.error?.code ?? 'ninguno'}`);
+        const p0 = await post('/api/push/send', c.token, { recipientId: b.id, body: 'prueba' });
+        record('push/send C→B sin vínculo → 403', p0.status === 403, `status ${p0.status}`);
+        const busca = await post('/api/contacts/search', c.token, { email: b.email });
+        record('contacts/search ya no existe → 404', busca.status === 404, `status ${busca.status}`);
+        const ci = await c.db.from('contacts').insert({ user_id: c.id, contact_id: b.id, custom_name: 'B' });
+        record('C se agenda a B directo → 42501', ci.error?.code === '42501', `error ${ci.error?.code ?? 'ninguno'}`);
+        const ic = await c.db.from('invite_codes').insert({ code: 'ABCDEFGHJK', created_by: c.id });
+        record('C inserta en invite_codes → 42501', ic.error?.code === '42501', `error ${ic.error?.code ?? 'ninguno'}`);
+        const viejo = await c.db.rpc('create_group_with_members', { p_name: 'x', p_member_ids: [b.id] });
+        record('create_group_with_members ya no existe', viejo.error?.code === 'PGRST202', `error ${viejo.error?.code ?? 'ninguno'}`);
+        const viejoUpd = await c.db.rpc('update_group_with_members', { p_group_id: a.id, p_name: 'x', p_add_ids: [b.id] });
+        record('update_group_with_members ya no acepta altas', viejoUpd.error?.code === 'PGRST202', `error ${viejoUpd.error?.code ?? 'ninguno'}`);
+
+        // ── contacto por código ────────────────────────────────────────────────────────────────
+        const generar = async (quien, args) => {
+            const r = await quien.db.rpc('create_invite_codes', args ?? {});
+            if (r.error || !r.data?.length) return { error: r.error ?? { code: 'vacío' } };
+            return { codes: r.data.map((f) => f.code), data: r.data };
+        };
+        const canjear = (quien, code) => quien.db.rpc('redeem_invite_code', { p_code: code });
+
+        const gAB = await generar(a);
+        const kAB = gAB.codes?.[0] ?? '';
+        record('A genera un código con el formato', FORMATO_CODIGO.test(kAB), `código ${kAB}, error ${gAB.error?.code}`);
+        const conGuion = `${kAB.slice(0, 5).toLowerCase()} -${kAB.slice(5)}`;
+        const rAB = await canjear(b, conGuion);
+        record('B canjea con minúsculas, espacio y guion → contacto de A',
+            rAB.data?.kind === 'contact' && rAB.data?.contact_id === a.id, `data ${JSON.stringify(rAB.data)}, error ${rAB.error?.code}`);
+        const filasAB = async () => (await admin.from('contacts').select('id')
+            .or(`and(user_id.eq.${a.id},contact_id.eq.${b.id}),and(user_id.eq.${b.id},contact_id.eq.${a.id})`)).data?.length;
+        const nAB = await filasAB();
+        record('quedan las dos filas de contacto', nAB === 2, `filas ${nAB}`);
+        const m1 = await escribir(a, b);
+        record('A→B mensaje tras el canje → aceptado', !m1.error, `error ${m1.error?.code}`);
+        const m1b = await escribir(b, a);
+        record('B→A mensaje tras el canje → aceptado', !m1b.error, `error ${m1b.error?.code}`);
+        const p1 = await post('/api/push/send', a.token, { recipientId: b.id, body: 'prueba' });
+        record('push/send A→B (contactos por código) → 200', p1.status === 200 && p1.json?.ok === true, `status ${p1.status}, ${JSON.stringify(p1.json)}`);
+
+        const usado = await canjear(c, kAB);
+        record('segundo canje del mismo código → P0002', usado.error?.code === 'P0002', `error ${usado.error?.code ?? 'ninguno'}`);
+        const mismoError = (r) => r.error?.code === 'P0002' && r.error?.message === usado.error?.message;
+
+        const k2 = (await generar(a)).codes?.[0];
+        await admin.from('invite_codes').update({ expires_at: '2000-01-01T00:00:00Z' }).eq('code', k2);
+        const vencido = await canjear(c, k2);
+        record('código vencido → el mismo error que usado', mismoError(vencido), `error ${vencido.error?.code} ${vencido.error?.message}`);
+
+        const k3 = (await generar(a)).codes?.[0];
+        const rv = await a.db.rpc('revoke_invite_code', { p_code: k3 });
+        const anulado = await canjear(c, k3);
+        record('código anulado → el mismo error que usado', !rv.error && mismoError(anulado), `revoke ${rv.error?.code}, error ${anulado.error?.code}`);
+
+        const k4 = (await generar(a)).codes?.[0];
+        const propio = await canjear(a, k4);
+        record('canjear el código propio → el mismo error que usado', mismoError(propio), `error ${propio.error?.code}`);
+        const inexistente = await canjear(c, 'ZZZZZZZZZZ');
+        record('código inexistente → el mismo error que usado', mismoError(inexistente), `error ${inexistente.error?.code}`);
+
+        // Review Focus 3: un código entre dos que ya son contactos no falla ni duplica.
+        const k5 = (await generar(a)).codes?.[0];
+        const otraVez = await canjear(b, k5);
+        const nAB2 = await filasAB();
+        record('código entre contactos existentes → ok, siguen 2 filas', !otraVez.error && nAB2 === 2, `error ${otraVez.error?.code}, filas ${nAB2}`);
+
+        // Review Focus 2: dos canjes a la vez del mismo código → entra uno solo.
+        const k6 = (await generar(a)).codes?.[0];
+        const carrera = await Promise.all([canjear(b, k6), canjear(c, k6)]);
+        const ganadores = carrera.filter((r) => !r.error).length;
+        record('dos canjes simultáneos → entra exactamente uno', ganadores === 1, `ganadores ${ganadores}`);
+
+        // ── tipos de cuenta ────────────────────────────────────────────────────────────────────
+        const bGenera = await b.db.rpc('create_invite_codes', {});
+        record('la persona (communicator) genera código → 42501', bGenera.error?.code === '42501', `error ${bGenera.error?.code ?? 'ninguno'}`);
+        const bGrupo = await b.db.rpc('create_group', { p_name: 'x' });
+        record('la persona crea grupo → 42501', bGrupo.error?.code === '42501', `error ${bGrupo.error?.code ?? 'ninguno'}`);
+
+        // ── grupo institucional ────────────────────────────────────────────────────────────────
+        const rg = await i.db.rpc('create_group', { p_name: '4B' });
+        const g = rg.data;
+        record('la institución crea un grupo', !!g?.id, `error ${rg.error?.code}`);
+        const tres = await generar(i, { p_group_id: g?.id, p_count: 3 });
+        record('la institución genera 3 códigos del grupo', tres.codes?.length === 3 && tres.codes.every((k) => FORMATO_CODIGO.test(k)),
+            `códigos ${JSON.stringify(tres.codes)}, error ${tres.error?.code}`);
+        const muchos = await i.db.rpc('create_invite_codes', { p_group_id: g?.id, p_count: 51 });
+        record('pedir 51 códigos → 22023', muchos.error?.code === '22023', `error ${muchos.error?.code ?? 'ninguno'}`);
+        const ajeno = await c.db.rpc('create_invite_codes', { p_group_id: g?.id });
+        record('C genera códigos del grupo de I → 42501', ajeno.error?.code === '42501', `error ${ajeno.error?.code ?? 'ninguno'}`);
+
+        const rgB = await canjear(b, tres.codes?.[0]);
+        record('B canjea un código del grupo → miembro', rgB.data?.kind === 'group' && rgB.data?.group_id === g?.id,
+            `data ${JSON.stringify(rgB.data)}, error ${rgB.error?.code}`);
+        const mIB = await escribir(i, b);
+        record('I→B mensaje directo (comparten grupo) → aceptado', !mIB.error, `error ${mIB.error?.code}`);
+        const pIB = await post('/api/push/send', i.token, { recipientId: b.id, body: 'prueba' });
+        record('push/send directo I→B (comparten grupo) → 200', pIB.status === 200, `status ${pIB.status}`);
+        const pgIB = await post('/api/push/send', i.token, { recipientId: b.id, groupId: g?.id, body: 'prueba' });
+        record('push/send de grupo I→B (miembros) → 200', pgIB.status === 200, `status ${pgIB.status}`);
+        const pgCB = await post('/api/push/send', c.token, { recipientId: b.id, groupId: g?.id, body: 'prueba' });
+        record('push/send de grupo C→B (C no es miembro) → 403', pgCB.status === 403, `status ${pgCB.status}`);
+        const mCB = await escribir(c, b);
+        record('C→B sigue rechazado → 42501', mCB.error?.code === '42501', `error ${mCB.error?.code ?? 'ninguno'}`);
+        const gm = await b.db.from('group_messages').insert({ group_id: g?.id, sender_id: b.id, content: 'hola' });
+        record('B escribe en el grupo → aceptado', !gm.error, `error ${gm.error?.code}`);
+
+        // Review Focus 4: unirse otra vez al mismo grupo no falla ni duplica.
+        const rgB2 = await canjear(b, tres.codes?.[1]);
+        const { data: membresias } = await admin.from('group_members').select('id').eq('group_id', g?.id).eq('user_id', b.id);
+        record('otro código del mismo grupo → ok, 1 sola membresía', !rgB2.error && membresias?.length === 1,
+            `error ${rgB2.error?.code}, filas ${membresias?.length}`);
+
+        const sacarC = await c.db.rpc('update_group_with_members', { p_group_id: g?.id, p_name: '4B', p_remove_ids: [b.id] });
+        record('C no puede editar el grupo de I', !!sacarC.error, `error ${sacarC.error?.code ?? 'ninguno'}`);
+        const sacarI = await i.db.rpc('update_group_with_members', { p_group_id: g?.id, p_name: '4B', p_remove_ids: [b.id] });
+        const { data: quedan } = await admin.from('group_members').select('id').eq('group_id', g?.id).eq('user_id', b.id);
+        record('I saca a B del grupo', !sacarI.error && quedan?.length === 0, `error ${sacarI.error?.code}, filas ${quedan?.length}`);
+
+        // Review Focus 5: borrar el grupo invalida sus códigos vivos.
+        const borrar = await i.db.rpc('delete_group', { p_group_id: g?.id });
+        const huerfano = await canjear(c, tres.codes?.[2]);
+        record('código de un grupo borrado → el mismo error que usado', !borrar.error && mismoError(huerfano),
+            `delete ${borrar.error?.code}, error ${huerfano.error?.code}`);
 
         // Control: un token alterado no puede pasar por bueno.
         const r6 = await post('/api/cloudinary/sign', `${token.slice(0, -4)}xxxx`);
         record('token alterado → 401', r6.status === 401, `status ${r6.status}`);
 
-        // SEC-4: la RPC que traduce correo → id sólo la llama la ruta (service role). Ni sin sesión
-        // ni con la sesión de A directo contra PostgREST, que no pasan por la ruta.
+        // SEC-4 y DEC-18: la RPC que traducía correo → id ya no existe para nadie.
         const rpc = (headers) => fetch(`${SUPABASE_URL}/rest/v1/rpc/get_user_id_by_email`, {
             method: 'POST',
             headers: { apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json', ...headers },
@@ -120,8 +259,7 @@ async function main() {
         record('get_user_id_by_email cerrada a anon y authenticated (SEC-4)',
             !sinSesion.ok && !conSesion.ok, `sin sesión ${sinSesion.status}, con sesión ${conSesion.status}`);
     } finally {
-        await admin.auth.admin.deleteUser(a.id);
-        await admin.auth.admin.deleteUser(b.id);
+        for (const u of usuarios) await admin.auth.admin.deleteUser(u.id);
     }
 
     for (const { name, ok, detail } of results) console.log(`${ok ? '✓' : '✖'} ${name}${!ok && detail ? ` — ${detail}` : ''}`);

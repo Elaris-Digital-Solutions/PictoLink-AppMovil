@@ -37,28 +37,32 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Push notifications not configured' }, { status: 500 });
     }
 
-    // Verify the caller is authorized to send this notification:
-    //   - Group message: caller must be a member of the group
-    //   - P2P message: recipientId must be a contact of the caller
+    // Verify the caller is authorized to send this notification (SEC-18):
+    //   - Group message: caller AND recipient must be members of the group. Service client
+    //     because "own memberships" hides other people's rows.
+    //   - P2P message: can_message (mutual contacts or a shared group, DEC-18), the same rule
+    //     messages_insert enforces.
     // This prevents push spam to arbitrary users.
     if (groupId) {
-        const { data: membership } = await supabase
+        const { data: members, error: membersErr } = await serviceSupabase
             .from('group_members')
             .select('user_id')
             .eq('group_id', groupId)
-            .eq('user_id', user.id)
-            .maybeSingle();
-        if (!membership) {
+            .in('user_id', [user.id, recipientId]);
+        if (membersErr) {
+            console.error('[push/send] group membership:', membersErr.message);
+            return NextResponse.json({ error: 'Internal error' }, { status: 500 });
+        }
+        if (new Set(members?.map((m) => m.user_id)).size !== 2) {
             return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
         }
     } else {
-        const { data: contactRow } = await supabase
-            .from('contacts')
-            .select('id')
-            .eq('user_id', user.id)
-            .eq('contact_id', recipientId)
-            .maybeSingle();
-        if (!contactRow) {
+        const { data: allowed, error: allowedErr } = await supabase.rpc('can_message', { other: recipientId });
+        if (allowedErr) {
+            console.error('[push/send] can_message:', allowedErr.message);
+            return NextResponse.json({ error: 'Internal error' }, { status: 500 });
+        }
+        if (allowed !== true) {
             return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
         }
     }
@@ -93,7 +97,7 @@ export async function POST(req: NextRequest) {
 
     if (error) {
         console.error('[push/send] fetch subscriptions:', error.message);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return NextResponse.json({ error: 'Internal error' }, { status: 500 });
     }
 
     if (!rows || rows.length === 0) {

@@ -92,6 +92,21 @@ interface ChatStore {
 
 // ─── Store ────────────────────────────────────────────────────────────────────
 
+/**
+ * SEC-18: qué lee el usuario cuando un mensaje no sale. Nunca e.message: el error de PostgREST
+ * nombra la tabla y la política.
+ *
+ * Desde DEC-18, `messages_insert` rechaza con code '42501' (RLS) si no están vinculados: ni
+ * contactos por código ni miembros de un mismo grupo. Es un caso esperado, no una falla.
+ * Cualquier otro code es una falla real (red, sesión vencida, base caída).
+ */
+export function mensajeDeEnvio(e: unknown): string {
+    if ((e as { code?: unknown } | null)?.code === '42501') {
+        return 'Todavía no están vinculados: pídele un código a esta persona o a su familia.';
+    }
+    return 'No se pudo enviar el mensaje. Inténtalo de nuevo.';
+}
+
 export const useChatStore = create<ChatStore>()((set, get) => ({
 
     currentContactId: null,
@@ -253,9 +268,12 @@ export const useChatStore = create<ChatStore>()((set, get) => ({
                 body: JSON.stringify({ recipientId: targetReceiverId, body: pushBody }),
             }).catch(() => { /* non-fatal */ });
         } catch (e: any) {
-            const msg: string = e?.message ?? 'Error enviando mensaje';
+            // El error crudo (tabla, política) queda en la consola; al usuario sólo el texto de
+            // mensajeDeEnvio. Se relanza para que el llamador NO borre lo que se escribió.
+            console.error('[chat] sendMessage:', e?.code, e?.message);
+            const msg = mensajeDeEnvio(e);
             set({ error: msg });
-            console.error('[chat] sendMessage:', msg);
+            throw new Error(msg);
         } finally {
             set({ isSending: false });
         }
