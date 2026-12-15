@@ -292,3 +292,12 @@ Un control negativo de `can_message` por la UI no se hizo (lo cubre `test:auth`)
 - `invite_codes` no tiene limpieza ni tope de códigos vivos por cuenta, ni índices en `created_by` y `group_id`.
 - `web/supabase/schema.sql` y `rpc_get_user_by_email.sql` recrean las funciones viejas (anotado en `SEC-10`).
 - `SEC-5` es más amplio: el receptor también reescribe `sender_id` (anotado en el `ESTADO`).
+
+## Producción (2026-12-15)
+
+Pasos 1 y 2 del orden de la fila `DEC-18`, hechos a mano por Alejandro después del merge del PR #27:
+migración y limpieza en el SQL Editor. Las cifras, en la entrada del registro de ese día. **Lo que
+se aprendió:** antes de pegar una migración en una base que no salió de las migraciones, se
+comparan contra ella los nombres de las políticas que borra. Un `DROP POLICY IF EXISTS` con un
+nombre que no coincide no da error, y la política vieja queda activa sumando permisos. Aquí
+coincidían. **Faltan** el deploy de `web` y el APK de release.
