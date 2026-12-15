@@ -42,60 +42,23 @@ export function ContactForm({
     onSave,
     onCancel,
 }: {
-    initial?: Partial<Contact>;
+    /** Solo edición: los contactos nacen de un código (DEC-18), no de este formulario. */
+    initial: Partial<Contact>;
     onSave: (data: Omit<Contact, 'id'>) => void;
     onCancel: () => void;
 }) {
-    // Stage 1: Search by email
-    const [step, setStep] = useState(initial ? 2 : 1);
-    const [email, setEmail] = useState('');
-    const [isSearching, setIsSearching] = useState(false);
-    const [searchError, setSearchError] = useState('');
+    const contactId = initial.contact_id ?? '';
+    const [foundAvatarUrl, setFoundAvatarUrl] = useState<string | null>(initial.avatarUrl ?? null);
 
-    // Resolved from search
-    const [contactId, setContactId] = useState(initial?.contact_id ?? '');
-    const [foundAvatarUrl, setFoundAvatarUrl] = useState<string | null>(initial?.avatarUrl ?? null);
-    const [foundName, setFoundName] = useState<string>('');
-
-    // Stage 2: Customise
-    const [name, setName] = useState(initial?.name ?? '');
-    const [role, setRole] = useState(initial?.role ?? 'Familia');
+    const [name, setName] = useState(initial.name ?? '');
+    const [role, setRole] = useState(initial.role ?? 'Familia');
 
     // Photo upload state (for when contact has no avatar_url yet)
     const [uploading, setUploading] = useState(false);
     const [uploadError, setUploadError] = useState<string | null>(null);
 
-    const displayAvatarUrl = foundAvatarUrl ?? initial?.avatarUrl ?? null;
-    const previewInitials = (name || foundName || 'N').charAt(0).toUpperCase();
-
-    const handleSearchEmail = async () => {
-        if (!email.trim() || !email.includes('@')) {
-            setSearchError('Ingresa un email válido');
-            return;
-        }
-        setIsSearching(true);
-        setSearchError('');
-        try {
-            const res = await fetch('/api/contacts/search', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: email.trim() }),
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Usuario no encontrado');
-
-            setContactId(data.contactId);
-            setFoundAvatarUrl(data.avatarUrl ?? null);
-            setFoundName(data.displayName ?? '');
-            // Pre-fill name from their profile name if editing a blank name
-            if (!name && data.displayName) setName(data.displayName);
-            setStep(2);
-        } catch (err: unknown) {
-            setSearchError(err instanceof Error ? err.message : 'Error');
-        } finally {
-            setIsSearching(false);
-        }
-    };
+    const displayAvatarUrl = foundAvatarUrl ?? initial.avatarUrl ?? null;
+    const previewInitials = (name || 'N').charAt(0).toUpperCase();
 
     async function handleUploadPhoto(file: File | undefined) {
         if (!file) return;
@@ -128,7 +91,7 @@ export function ContactForm({
                 {/* Header */}
                 <div className="flex-shrink-0 flex items-center justify-between px-5 py-4 bg-[#FFF8F3] border-b border-[#FFD5BF]">
                     <h2 className="text-xl font-black text-[#FF8844]">
-                        {initial ? 'Editar Contacto' : 'Añadir Contacto'}
+                        Editar Contacto
                     </h2>
                     <button
                         onClick={onCancel}
@@ -140,39 +103,6 @@ export function ContactForm({
 
                 {/* Form Body */}
                 <div className="flex-1 overflow-y-auto px-5 py-6 space-y-6">
-                    {step === 1 ? (
-                        <>
-                            <div className="space-y-2">
-                                <label className="text-xs font-black text-[#C85F27] uppercase tracking-widest block">
-                                    Correo Electrónico
-                                </label>
-                                <p className="text-sm text-slate-500 mb-3">
-                                    Busca a la persona por su correo de registro en PictoLink.
-                                </p>
-                                <input
-                                    type="email"
-                                    value={email}
-                                    onChange={e => setEmail(e.target.value)}
-                                    placeholder="usuario@correo.com"
-                                    className="w-full h-12 px-4 bg-white border-2 border-[#FFD5BF] rounded-2xl text-base text-gray-900 placeholder:text-gray-400 outline-none focus:border-[#FF8844] transition-colors"
-                                    onKeyDown={e => { if (e.key === 'Enter') handleSearchEmail(); }}
-                                />
-                                {searchError && <p className="text-xs text-red-500 font-bold mt-2">{searchError}</p>}
-                            </div>
-
-                            <button
-                                onClick={handleSearchEmail}
-                                disabled={!email.trim() || isSearching}
-                                className={cn(
-                                    'w-full h-12 rounded-2xl text-white font-bold transition-transform active:scale-95 flex items-center justify-center gap-2 mt-2',
-                                    email.trim() ? 'bg-[#FF8844]' : 'bg-[#FFD5BF]'
-                                )}
-                            >
-                                {isSearching ? <Loader2 size={18} className="animate-spin" /> : 'Buscar'}
-                            </button>
-                        </>
-                    ) : (
-                        <>
                             {/* Profile photo preview */}
                             <div className="flex items-center gap-4 p-4 bg-[#FFF4ED] rounded-2xl border border-[#FFD5BF]">
                                 {/* Avatar preview */}
@@ -181,7 +111,7 @@ export function ContactForm({
                                         // eslint-disable-next-line @next/next/no-img-element
                                         <img
                                             src={getAvatarUrl(displayAvatarUrl, 160)}
-                                            alt={name || foundName}
+                                            alt={name}
                                             className="w-20 h-20 rounded-full object-cover"
                                         />
                                     ) : (
@@ -211,7 +141,7 @@ export function ContactForm({
                                 </div>
 
                                 <div className="flex-1 min-w-0">
-                                    <p className="text-xl font-black text-gray-900 truncate">{name || foundName || 'Nombre'}</p>
+                                    <p className="text-xl font-black text-gray-900 truncate">{name || 'Nombre'}</p>
                                     <p className="text-sm text-[#FF8844] font-bold">{role}</p>
                                     {!displayAvatarUrl && (
                                         <p className="text-[11px] text-slate-400 mt-1">Sin foto de perfil</p>
@@ -254,13 +184,10 @@ export function ContactForm({
                                     ))}
                                 </div>
                             </div>
-                        </>
-                    )}
                 </div>
 
                 {/* Save Button */}
-                {step === 2 && (
-                    <div className="px-5 pb-6 pt-2 bg-white border-t border-[#FFD5BF]">
+                <div className="px-5 pb-6 pt-2 bg-white border-t border-[#FFD5BF]">
                         <button
                             onClick={handleSave}
                             disabled={!name.trim() || uploading}
@@ -269,10 +196,9 @@ export function ContactForm({
                                 name.trim() && !uploading ? 'bg-[#FF8844] shadow-[0_4px_12px_rgba(255,136,68,0.35)]' : 'bg-[#FFD5BF]'
                             )}
                         >
-                            {uploading ? <Loader2 size={20} className="animate-spin mx-auto" /> : 'Registrar Contacto'}
+                            {uploading ? <Loader2 size={20} className="animate-spin mx-auto" /> : 'Guardar'}
                         </button>
-                    </div>
-                )}
+                </div>
             </div>
         </div>
     );

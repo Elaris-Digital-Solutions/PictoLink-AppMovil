@@ -5,13 +5,14 @@
  *
  * Accessible settings tailored for the AAC user:
  *  - TTS voice selection & speed
+ *  - Ingresar código de vínculo (DEC-18): es la pantalla que abre la pestaña «Ajustes»
  *  - Sign out
  * No caregiver tools visible here.
  */
 
 import { useState, useMemo } from 'react';
 import { useRouter } from '@/lib/navigation';
-import { Volume2, Check, Play, Languages, LogOut, UserCircle } from 'lucide-react';
+import { Volume2, Check, Play, Languages, LogOut, UserCircle, KeyRound } from 'lucide-react';
 import { useProfileStore } from '@/lib/store/useProfileStore';
 import { useSpeech } from '@/lib/hooks/useSpeech';
 import { langName } from '@/lib/utils/translate';
@@ -19,6 +20,7 @@ import { cn } from '@/lib/utils';
 import { createClient } from '@/lib/supabase/client';
 import AvatarUpload from '@/components/ui/AvatarUpload';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
+import { IngresarCodigo } from '@/components/IngresarCodigo';
 
 const BRAND = '#FF8844';
 const BRAND_DARK = '#C85F27';
@@ -227,6 +229,11 @@ export default function AACSettingsPage() {
                             {isSpeaking ? <Volume2 size={16} /> : <Play size={14} />}
                         </div>
                     </button>
+                </Section>
+
+                {/* DEC-18: contactos y grupos se agregan con un código */}
+                <Section icon={KeyRound} title="Ingresar código">
+                    <IngresarCodigo />
                 </Section>
 
                 {/* Sign out */}

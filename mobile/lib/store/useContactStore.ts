@@ -18,7 +18,6 @@ interface ContactStore {
     contacts: Contact[];
     isLoading: boolean;
     loadContacts: (userId: string) => Promise<void>;
-    addContact: (data: Omit<Contact, 'id'>, userId: string) => Promise<void>;
     updateContact: (id: string, data: Partial<Omit<Contact, 'id' | 'contact_id'>>) => Promise<void>;
     removeContact: (id: string) => Promise<void>;
 
@@ -76,40 +75,7 @@ export const useContactStore = create<ContactStore>()(persist((set, get) => ({
         }
     },
 
-    addContact: async (data, userId) => {
-        // Use the Supabase client directly — it handles token refresh automatically,
-        // eliminating the stale-token risk of the previous raw-fetch approach.
-        // No optimistic append: loadContacts returns fully-enriched rows (with profile
-        // avatars), so we skip the intermediate add and rely on one authoritative update.
-        const payload = {
-            user_id: userId,
-            contact_id: data.contact_id,
-            custom_name: data.name || 'Sin nombre',
-            role: data.role,
-            avatar_url: data.avatarUrl ?? null,
-        };
-
-        try {
-            const { error } = await getSupabase()
-                .from('contacts')
-                .insert(payload);
-
-            if (error) {
-                if (error.code === '23505') {
-                    // Unique constraint violation — contact already exists; just reload
-                    console.warn('[addContact] Contacto ya existe, recargando...');
-                } else {
-                    console.error('[addContact] Error Supabase:', error.message);
-                    return;
-                }
-            }
-
-            // Always reload to get fresh data (avatars, canonical names, etc.)
-            await get().loadContacts(userId);
-        } catch (err: any) {
-            console.error('[addContact Error]', err);
-        }
-    },
+    // Sin addContact: los contactos nacen de redeem_invite_code (DEC-18), contacts_insert ya no existe.
 
     updateContact: async (id, data) => {
         // Atomic in-place update (replaces the old delete+re-insert pattern, which

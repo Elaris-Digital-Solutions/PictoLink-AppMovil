@@ -145,16 +145,12 @@ export interface Database {
             };
         };
         Functions: {
-            get_user_id_by_email: {
-                Args: { lookup_email: string };
-                Returns: string | null;
+            can_message: {
+                Args: { other: string };
+                Returns: boolean;
             };
-            create_group_with_members: {
-                Args: {
-                    p_name: string;
-                    p_member_ids?: string[] | null;
-                    p_member_emails?: string[] | null;
-                };
+            create_group: {
+                Args: { p_name: string };
                 Returns: { id: string; name: string; description: string | null; avatar_url: string | null; created_by: string; created_at: string };
             };
             update_group_with_members: {
@@ -163,8 +159,6 @@ export interface Database {
                     p_name: string;
                     p_description?: string | null;
                     p_avatar_url?: string | null;
-                    p_add_ids?: string[] | null;
-                    p_add_emails?: string[] | null;
                     p_remove_ids?: string[] | null;
                 };
                 Returns: Record<string, unknown>;

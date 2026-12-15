@@ -3,7 +3,7 @@
 /**
  * /dashboard — Gestión de Contactos
  *
- * Permite añadir, editar y eliminar contactos.
+ * Permite añadir (con código, DEC-18), editar y eliminar contactos.
  * Cada contacto tiene: nombre, rol, emoji/avatar y color.
  */
 
@@ -13,12 +13,13 @@ import { useContactStore, type Contact } from '@/lib/store/useContactStore';
 import { useProfileStore } from '@/lib/store/useProfileStore';
 import { cn } from '@/lib/utils';
 import { Avatar, ContactForm } from '@/components/ContactForm';
+import { AgregarContactoModal } from '@/components/GenerarCodigos';
 
 // ─── Main Page ──────────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
     const profile = useProfileStore(s => s.profile);
-    const { contacts, isLoading, loadContacts, addContact, updateContact, removeContact } = useContactStore();
+    const { contacts, isLoading, loadContacts, updateContact, removeContact } = useContactStore();
     const [showForm, setShowForm] = useState(false);
     const [editContact, setEditContact] = useState<Contact | null>(null);
 
@@ -27,12 +28,6 @@ export default function DashboardPage() {
             loadContacts(profile.id);
         }
     }, [profile?.id]);
-
-    async function handleAdd(data: Omit<Contact, 'id'>) {
-        if (!profile?.id) return;
-        await addContact(data, profile.id);
-        setShowForm(false);
-    }
 
     async function handleEdit(data: Omit<Contact, 'id'>) {
         if (!editContact || !profile?.id) return;
@@ -115,9 +110,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Modals */}
-            {showForm && (
-                <ContactForm onSave={handleAdd} onCancel={() => setShowForm(false)} />
-            )}
+            {showForm && <AgregarContactoModal onClose={() => setShowForm(false)} />}
             {editContact && (
                 <ContactForm
                     initial={editContact}
