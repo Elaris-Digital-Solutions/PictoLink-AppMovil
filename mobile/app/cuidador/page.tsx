@@ -22,7 +22,7 @@ import { useGroupStore, type Group, type MemberProfile } from '@/lib/store/useGr
 import { useProfileStore } from '@/lib/store/useProfileStore';
 import { getSupabase } from '@/lib/supabase/client';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
-import { pictosDeTexto } from '@/lib/ai/picto-nlp';
+import { pictosDeTexto } from '@/lib/ai/pictos-de-texto';
 import { useSpeech } from '@/lib/hooks/useSpeech';
 import { cn } from '@/lib/utils';
 import { AgregarContactoModal, GenerarCodigos } from '@/components/GenerarCodigos';

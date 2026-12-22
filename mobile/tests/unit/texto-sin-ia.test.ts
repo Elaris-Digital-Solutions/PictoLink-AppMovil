@@ -8,7 +8,7 @@ vi.mock('@/lib/supabase/client', () => ({
     }),
 }));
 
-import { pictosDeTexto } from '@/lib/ai/picto-nlp';
+import { pictosDeTexto } from '@/lib/ai/pictos-de-texto';
 import { useGroupStore } from '@/lib/store/useGroupStore';
 
 beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
