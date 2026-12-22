@@ -22,7 +22,7 @@ import { useGroupStore, type Group, type MemberProfile } from '@/lib/store/useGr
 import { useProfileStore } from '@/lib/store/useProfileStore';
 import { getSupabase } from '@/lib/supabase/client';
 import { deleteFromCloudinary } from '@/lib/cloudinary';
-import { textToPictos } from '@/lib/ai/picto-nlp';
+import { pictosDeTexto } from '@/lib/ai/picto-nlp';
 import { useSpeech } from '@/lib/hooks/useSpeech';
 import { cn } from '@/lib/utils';
 import { AgregarContactoModal, GenerarCodigos } from '@/components/GenerarCodigos';
@@ -981,13 +981,8 @@ function ThreadPanel({ contact, onBack }: { contact: Contact; onBack: () => void
         if (!t || !profile?.id || !contact.contact_id) return;
         setIsTranslating(true);
         setSendError('');
-        let pictos;
         try {
-            const hfRes = await textToPictos(t);
-            pictos = hfRes.pictograms.map((p: any) => ({ id: p.id.toString(), label: p.labels?.es || '?', arasaacId: p.id, color: '#FFF0E8' }));
-        } catch (e) { console.error('[Cuidador Send]', e); setIsTranslating(false); return; }
-        try {
-            await sendMessage(pictos, t, profile.id, contact.contact_id);
+            await sendMessage(await pictosDeTexto(t), t, profile.id, contact.contact_id);
             setText('');
         } catch (e) { setSendError((e as Error).message); }
         finally { setIsTranslating(false); }
@@ -1044,6 +1039,7 @@ function GroupThreadPanel({ group, onBack, onOpenSettings }: { group: Group; onB
 
     const [text, setText]               = useState('');
     const [isTranslating, setIsTranslating] = useState(false);
+    const [sendError, setSendError]     = useState('');
     const bottomRef                     = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -1061,12 +1057,11 @@ function GroupThreadPanel({ group, onBack, onOpenSettings }: { group: Group; onB
         const t = text.trim();
         if (!t || !profile?.id) return;
         setIsTranslating(true);
+        setSendError('');
         try {
-            const hfRes = await textToPictos(t);
-            const pictos = hfRes.pictograms.map((p: any) => ({ id: p.id.toString(), label: p.labels?.es || '?', arasaacId: p.id, color: '#FFF0E8' }));
-            await sendGroupMessage(pictos, t, profile.id, profile.display_name ?? 'Yo', group.id);
+            await sendGroupMessage(await pictosDeTexto(t), t, profile.id, profile.display_name ?? 'Yo', group.id);
             setText('');
-        } catch (e) { console.error('[Group Send]', e); }
+        } catch (e) { setSendError((e as Error).message); }
         finally { setIsTranslating(false); }
     }, [text, profile, group.id, sendGroupMessage]);
 
@@ -1149,6 +1144,7 @@ function GroupThreadPanel({ group, onBack, onOpenSettings }: { group: Group; onB
                 <div ref={bottomRef} />
             </div>
 
+            {sendError && <p role="alert" className="flex-shrink-0 px-4 pt-2 text-sm text-red-500 font-medium bg-white">{sendError}</p>}
             <div className="flex-shrink-0 flex items-center gap-2 px-3 py-3 bg-white border-t border-[#D0D8F0]">
                 <input type="text" value={text} onChange={e => setText(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }}

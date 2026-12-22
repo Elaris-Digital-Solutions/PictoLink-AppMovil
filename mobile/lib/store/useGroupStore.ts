@@ -21,6 +21,7 @@ import type { PictoNode } from '@/types';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { notifyNewMessage } from '@/lib/notifications';
 import { useProfileStore } from '@/lib/store/useProfileStore';
+import { mensajeDeEnvio } from '@/lib/store/useChatStore';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -348,7 +349,10 @@ export const useGroupStore = create<GroupStore>()((set, get) => ({
                 }).catch(() => { /* non-fatal */ });
             });
         } catch (e: any) {
-            console.error('[groups] sendGroupMessage:', e?.message);
+            // Se relanza para que el llamador NO borre lo que se escribió. Siempre el genérico: el
+            // texto de mensajeDeEnvio para 42501 habla de contactos, no de grupos.
+            console.error('[groups] sendGroupMessage:', e?.code, e?.message);
+            throw new Error(mensajeDeEnvio(null));
         }
     },
 
