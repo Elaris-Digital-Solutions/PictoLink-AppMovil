@@ -286,7 +286,7 @@ Un control negativo de `can_message` por la UI no se hizo (lo cubre `test:auth`)
 ### Menores de la revisión final, sin hacer a propósito
 
 - El texto del `42501` («Esta cuenta no puede generar códigos.») también sale al crear o editar un grupo, o al canjear sin sesión.
-- En `cuidador/page.tsx`, si `textToPictos` falla, el `catch` solo loguea y el usuario no ve nada (ya estaba antes, en código que se tocó).
+- En `cuidador/page.tsx`, si `textToPictos` falla, el `catch` solo loguea y el usuario no ve nada (ya estaba antes, en código que se tocó). **Hecho el 2026-12-22** (`BUG-12`): el mensaje sale sólo con texto.
 - `push/send` responde 500 a un `groupId` o `recipientId` que no es uuid; debería ser 400, porque es una entrada inválida.
 - La prueba de carrera no garantiza que los dos canjes se solapen. Se puede reforzar con `UPDATE … AND used_at IS NULL` y `FOUND`.
 - `invite_codes` no tiene limpieza ni tope de códigos vivos por cuenta, ni índices en `created_by` y `group_id`.

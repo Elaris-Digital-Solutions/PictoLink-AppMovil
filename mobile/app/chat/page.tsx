@@ -868,6 +868,7 @@ function GroupConversationBoard({
     onBack: () => void;
 }) {
     const [showHistorial, setShowHistorial] = useState(false);
+    const [sendError, setSendError] = useState('');
 
     const profile = useProfileStore((s) => s.profile);
     const loadGroupMessages = useGroupStore((s) => s.loadGroupMessages);
@@ -898,9 +899,15 @@ function GroupConversationBoard({
 
     const handleSend = useCallback(async () => {
         if (sentence.length === 0 || !profile?.id) return;
-        const content = sentence.map(p => p.label).join(' ');
-        await sendGroupMessage(sentence, content, profile.id, profile.display_name ?? 'Yo', group.id);
-        clearSentence();
+        setSendError('');
+        try {
+            const content = sentence.map(p => p.label).join(' ');
+            await sendGroupMessage(sentence, content, profile.id, profile.display_name ?? 'Yo', group.id);
+            clearSentence();
+        } catch (err) {
+            // sendGroupMessage ya registró el error crudo; aquí sólo el texto para el usuario.
+            setSendError((err as Error).message);
+        }
     }, [sentence, profile, group.id, sendGroupMessage, clearSentence]);
 
     return (
@@ -922,6 +929,7 @@ function GroupConversationBoard({
                 </div>
                 <div className="bg-white border-t" style={{ borderColor: GROUP_BG }}>
                     <SentenceBar actionMode="messages" onSend={handleSend} isProcessing={false} />
+                    {sendError && <p role="alert" className="px-4 pb-2 text-sm text-red-500 font-medium">{sendError}</p>}
                 </div>
             </header>
 
