@@ -1016,7 +1016,7 @@ producción **medido** (deployment `7955414763`, que responde CORS a `https://lo
 variable del proceso le gana al archivo (corrección 16), así que un APK de debug contra la PC se
 compila igual que antes. Si llega el dominio propio (`DEC-10`), se cambia una línea. **Medido en
 `dist/`:** la URL de la API aparece 1 vez, el host de Supabase de producción 2 y `localhost`/`127.0.0.1`
-con puerto 0. **Control negativo:** con el archivo apartado, 0. `assembleRelease` (con `ANDROID_HOME`
+con puerto 0 *(corrección del 2026-12-22: ese mismo APK trae 1, `localhost:9999`, el valor por defecto de `@supabase/auth-js`, que la app reemplaza; los puertos de desarrollo sí dan 0)*. **Control negativo:** con el archivo apartado, 0. `assembleRelease` (con `ANDROID_HOME`
 en línea, corrección de E.2) → `BUILD SUCCESSFUL` en 2 min 7 s, `app-release-unsigned.apk` de
 4 445 521 bytes. **Sin la excepción de HTTP**, medido con `aapt2`: el manifiesto no trae
 `networkSecurityConfig` ni `usesCleartextTraffic`, no hay recurso `network_security_config`, y
