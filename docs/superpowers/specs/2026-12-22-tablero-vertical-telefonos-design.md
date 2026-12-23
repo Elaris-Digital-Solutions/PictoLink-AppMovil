@@ -1,8 +1,8 @@
 # Tablero vertical para teléfonos
 
 **Fecha:** 2026-12-22
-**Estado:** aprobado por Alejandro el 2026-12-22 y construido el mismo día. Falta probarlo en el HONOR y la
-validación de Kallpa.
+**Estado:** aprobado por Alejandro el 2026-12-22 y construido el mismo día. Probado en el HONOR ese día.
+Falta la validación de Kallpa.
 **Plan:** `docs/superpowers/plans/2026-12-22-tablero-vertical-telefonos.md`
 **Resuelve:** la parte (3) de `DEC-14`. **Toca:** `BUG-10`.
 **Fuente de verdad del estado del proyecto:** `ESTADO-DEL-PROYECTO.md`. Este documento describe el diseño; si
@@ -176,10 +176,10 @@ Cambiar este orden es editar una lista, sin tocar el resto del código.
   van a `BUG-10`.
 
 **En el HONOR, con un APK**
-- Abre en vertical y no gira. Se arma una frase, se escucha y se envía, en chat 1 a 1 y en grupo.
+- Abre en vertical y no gira (lo hace el plugin de orientación, `BUG-14`). Se arma una frase, se escucha y se envía, en chat 1 a 1 y en grupo.
 - La zona segura y la barra del sistema no tapan las flechas.
-- Al cerrar sesión, la pantalla de entrada se ve en vertical. Hoy queda en horizontal y la causa no se investigó:
-  si sigue pasando, se trata aparte.
+- Al cerrar sesión, la pantalla de entrada se ve en vertical. Antes quedaba en horizontal: la
+  pantalla seguía al teléfono, porque el bloqueo no funcionaba (`BUG-14`). En la entrada sigue siendo libre a propósito.
 
 ## 10. Límites conocidos
 

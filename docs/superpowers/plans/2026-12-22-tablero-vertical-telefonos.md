@@ -29,6 +29,14 @@ componente nuevo la dibuja reutilizando `AACButton`. El chat elige un tablero u 
 6. **La revisión final encontró 4 problemas importantes**, todos corregidos: la cuarta palabra de la frase no se veía,
    no se veía con quién se habla, el botón de volver medía 36 px, y volver no llevaba a donde se estaba. El primero
    sumó `SentenceBar.tsx` a los archivos tocados.
+7. **El bloqueo de orientación no funciona en la app.** El plan y la spec lo daban por hecho: el WebView de Android no
+   implementa `screen.orientation.lock()` y el código descarta el error. En el navegador no se vio porque ahí sólo se
+   midió el aviso de girar. Es `BUG-14`, corregido en esta rama con `@capacitor/screen-orientation` 8.0.3. Es una
+   dependencia nueva, contra lo que decía este plan; la aprobó Alejandro.
+8. **La prueba del HONOR se hizo contra el Supabase local y no contra producción,** para no usar la contraseña de las
+   cuentas de prueba ni crear un grupo en producción. Alejandro pidió que se hiciera sin él.
+9. **En el chat no hay botón para escuchar la frase armada:** cada palabra se oye al tocarla, y la frase entera, desde
+   Historial. El paso «la escucha» se comprobó así.
 
 ## Global Constraints
 
@@ -36,7 +44,7 @@ componente nuevo la dibuja reutilizando `AACButton`. El chat elige un tablero u 
   `mobile/components/board/AACButton.tsx`.
 - 4 columnas, 6 filas y una fila de flechas de 48 px. 20 palabras por pantalla con carpetas, 24 sin carpetas.
 - Es teléfono si el lado menor de la pantalla mide menos de 600 px CSS.
-- No se desliza. Sin dependencias nuevas, sin cambios en el esquema, sin ajuste para elegir tablero.
+- No se desliza. Sin dependencias nuevas (cambió: corrección 7), sin cambios en el esquema, sin ajuste para elegir tablero.
 - Commits, push y PR los ejecuta Alejandro: se le entregan los comandos para PowerShell 5.1, uno por bloque.
   Mensajes sin acentos y sin autoría de Claude. Los documentos se cierran antes de pasar los comandos.
 - `docs/resumen-para-sergio-2026-12-21.md` no se toca ni se agrega a ningún commit.
@@ -60,7 +68,7 @@ componente nuevo la dibuja reutilizando `AACButton`. El chat elige un tablero u 
 
 ### Tarea 0: Rama
 
-- [ ] **Paso 1: Entregar a Alejandro los comandos y esperar a que los ejecute**
+- [x] **Paso 1: Entregar a Alejandro los comandos y esperar a que los ejecute**
 
 ```powershell
 git switch -c feature/tablero-vertical-telefonos origin/develop
@@ -70,7 +78,7 @@ git switch -c feature/tablero-vertical-telefonos origin/develop
 git branch --unset-upstream
 ```
 
-- [ ] **Paso 2: Comprobar.** `git status --short --branch` → `## feature/tablero-vertical-telefonos`, sin
+- [x] **Paso 2: Comprobar.** `git status --short --branch` → `## feature/tablero-vertical-telefonos`, sin
   `...origin/develop`, y sin versionar: la spec, este plan y el resumen para Sergio.
 
 ---
@@ -97,7 +105,7 @@ export function categoriaVertical(pageId: string): CategoriaVertical;
 
 Las celdas devueltas son **los mismos objetos** de `AAC_PAGES`, no copias: el test compara por identidad.
 
-- [ ] **Paso 1: Escribir los tests.** El test calcula lo esperado desde `AAC_PAGES` por su cuenta, sin importar los
+- [x] **Paso 1: Escribir los tests.** El test calcula lo esperado desde `AAC_PAGES` por su cuenta, sin importar los
   ayudantes del código.
 
 ```ts
@@ -164,10 +172,10 @@ it('una categoría sin palabras trae sólo carpetas', () => {
 });
 ```
 
-- [ ] **Paso 2: Verlos fallar.** En `mobile/`: `npm run test:run -- tests/unit/tablero-vertical.test.ts` → falla
+- [x] **Paso 2: Verlos fallar.** En `mobile/`: `npm run test:run -- tests/unit/tablero-vertical.test.ts` → falla
   porque no existe `@/data/tablero-vertical`.
 
-- [ ] **Paso 3: Implementar `categoriaVertical`.** Une la página con su «Más», ordena cada una por `pos`, quita «Más» y
+- [x] **Paso 3: Implementar `categoriaVertical`.** Une la página con su «Más», ordena cada una por `pos`, quita «Más» y
   las de volver, y separa por `folderTarget` (con destino es carpeta; sin destino es palabra, sea cual sea su `type`).
   Sólo en `root` las palabras van en el orden de `INICIO.palabras`; una que no esté en la lista va al final, nunca se
   pierde. En las demás, las carpetas a la vista son las primeras del original. Valores de `INICIO`:
@@ -190,10 +198,10 @@ export const INICIO = {
 };
 ```
 
-- [ ] **Paso 4: Verlos pasar.** El mismo comando → 7 tests en verde. **Control negativo:** quitar `'r1-33'` de la
+- [x] **Paso 4: Verlos pasar.** El mismo comando → 7 tests en verde. **Control negativo:** quitar `'r1-33'` de la
   lista → falla «no olvida ni repite» y ninguno más. Restaurarlo.
 
-- [ ] **Paso 5: Entregar los comandos del commit** (incluye la spec y este plan).
+- [x] **Paso 5: Entregar los comandos del commit** (incluye la spec y este plan).
 
 ```powershell
 git add mobile/data/tablero-vertical.ts mobile/tests/unit/tablero-vertical.test.ts docs/superpowers/specs/2026-12-22-tablero-vertical-telefonos-design.md docs/superpowers/plans/2026-12-22-tablero-vertical-telefonos.md
@@ -219,7 +227,7 @@ export function esTelefono(pantalla?: { width: number; height: number }): boolea
 export function hayQueGirar(telefono: boolean, ventana: { ancho: number; alto: number }, orientacion?: string): boolean;
 ```
 
-- [ ] **Paso 1: Escribir los tests**
+- [x] **Paso 1: Escribir los tests**
 
 ```ts
 it.each([[360, 805, true], [805, 360, true], [412, 915, true], [599, 960, true],
@@ -243,11 +251,11 @@ it('tablet: igual que hoy, pide girar si la ventana es más alta que ancha', () 
 });
 ```
 
-- [ ] **Paso 2: Verlos fallar.** `npm run test:run -- tests/unit/es-telefono.test.ts` → no existe `@/lib/esTelefono`.
-- [ ] **Paso 3: Implementar las dos funciones.** En teléfono manda `orientacion`; si el navegador no la da, se compara
+- [x] **Paso 2: Verlos fallar.** `npm run test:run -- tests/unit/es-telefono.test.ts` → no existe `@/lib/esTelefono`.
+- [x] **Paso 3: Implementar las dos funciones.** En teléfono manda `orientacion`; si el navegador no la da, se compara
   ancho con alto. En tablet se ignora `orientacion`, para no cambiar lo que hace hoy.
-- [ ] **Paso 4: Verlos pasar.** El mismo comando → 11 tests en verde.
-- [ ] **Paso 5: Entregar los comandos del commit**
+- [x] **Paso 4: Verlos pasar.** El mismo comando → 11 tests en verde.
+- [x] **Paso 5: Entregar los comandos del commit**
 
 ```powershell
 git add mobile/lib/esTelefono.ts mobile/tests/unit/es-telefono.test.ts
@@ -272,9 +280,9 @@ git commit -m 'feat(dec-14): distinguir telefono de tablet y cuando pedir girar'
 - Produces: `TableroVertical`, con las mismas props que `AACBoard`:
   `{ onWordAdd?: (node: PictoNode) => void; onNavigate?: (target: string) => void }`.
 
-- [ ] **Paso 1: Avisar a Alejandro** que se van a modificar `chat/page.tsx` y `AppShell.tsx`, y esperar su OK.
+- [x] **Paso 1: Avisar a Alejandro** que se van a modificar `chat/page.tsx` y `AppShell.tsx`, y esperar su OK.
 
-- [ ] **Paso 2: Crear `TableroVertical.tsx`**
+- [x] **Paso 2: Crear `TableroVertical.tsx`**
   - **Tocar una celda:** mismo comportamiento que `handleCellClick` de `AACBoard.tsx`, con los mismos eventos
     (`aacboard_opened`, `aacboard_pictogram_used`) y los mismos colores para la frase. Va con un comentario
     `ponytail:` que diga que está copiado de `AACBoard.tsx` para no tocar el tablero validado.
@@ -290,14 +298,14 @@ git commit -m 'feat(dec-14): distinguir telefono de tablet y cuando pedir girar'
   - **Flechas:** botones de 48 px de alto con `aria-label` «Pantalla anterior» y «Pantalla siguiente», y «1 / 2» en el
     medio. Desactivada la que no lleva a ningún lado. Con una sola pantalla, la fila queda vacía.
 
-- [ ] **Paso 3: Elegir el tablero en `chat/page.tsx`.** Una constante de módulo,
+- [x] **Paso 3: Elegir el tablero en `chat/page.tsx`.** Una constante de módulo,
   `const Tablero = esTelefono() ? TableroVertical : AACBoard;`, y `<Tablero …>` en los dos usos.
 
-- [ ] **Paso 4: Orientación en `AppShell.tsx`.** `lock('portrait')` en teléfono y `lock('landscape')` en tablet, en las
+- [x] **Paso 4: Orientación en `AppShell.tsx`.** `lock('portrait')` en teléfono y `lock('landscape')` en tablet, en las
   mismas rutas y sólo para la persona, como hoy. `LandscapeGuard` pasa a `AvisoGirar`: decide con `hayQueGirar`, y el
   texto y el dibujo dicen «modo vertical» en teléfono y «modo horizontal» en tablet.
 
-- [ ] **Paso 5: Medir en el navegador, sin producción.** Desde Bash, en `mobile/`:
+- [x] **Paso 5: Medir en el navegador, sin producción.** Desde Bash, en `mobile/`:
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:59999 NEXT_PUBLIC_SUPABASE_ANON_KEY=dummy npx vite --port 5199 --strictPort --host 127.0.0.1
@@ -329,7 +337,7 @@ useChatNavStore.getState().setSelectedContactId('c1');
 
   Ninguna llamada de red sale a `supabase.co`.
 
-- [ ] **Paso 6: Recorrer a mano en 360×768**, con una captura de Inicio, de «Más carpetas» y de una categoría sin
+- [x] **Paso 6: Recorrer a mano en 360×768**, con una captura de Inicio, de «Más carpetas» y de una categoría sin
   carpetas:
   - En Inicio, «Más carpetas» muestra 24 carpetas y la flecha del título vuelve a las palabras.
   - En Personas, pantalla 2, entrar en una carpeta: abre en la pantalla 1.
@@ -337,11 +345,11 @@ useChatNavStore.getState().setSelectedContactId('c1');
   - En Números, tocar «0» lo agrega a la frase.
   - En un grupo también aparece el vertical.
 
-- [ ] **Paso 7: Comprobar que el horizontal no cambió.**
+- [x] **Paso 7: Comprobar que el horizontal no cambió.**
   `git diff --stat origin/develop -- mobile/data/aac-grid-layout.ts mobile/components/board/AACBoard.tsx mobile/components/board/AACButton.tsx`
   → vacío. **Control:** el mismo comando con `mobile/app/chat/page.tsx` → no vacío.
 
-- [ ] **Paso 8: Apagar el `vite` propio y entregar los comandos del commit**
+- [x] **Paso 8: Apagar el `vite` propio y entregar los comandos del commit**
 
 ```powershell
 git add mobile/components/board/TableroVertical.tsx mobile/components/board/SentenceBar.tsx mobile/app/chat/page.tsx mobile/components/layout/AppShell.tsx
@@ -357,21 +365,23 @@ git commit -m 'feat(dec-14): tablero vertical en telefonos y orientacion por dis
 
 **Files:** ninguno.
 
-- [ ] **Paso 1: Pedir OK a Alejandro**, con tres avisos: compilar puede borrar los APK de `mobile/android/app/build/`
+- [x] **Paso 1: Pedir OK a Alejandro**, con tres avisos: compilar puede borrar los APK de `mobile/android/app/build/`
   (que copie antes el firmado, si está ahí); el APK de debug no se instala encima del de release y hay que
   desinstalarlo, con lo que se pierde la sesión del teléfono; y la app apunta a producción, así que los mensajes de la
   prueba quedan ahí.
-- [ ] **Paso 2: Compilar el APK de debug** en `mobile/`: `npm run build`, `npx cap sync android`, y en
+- [x] **Paso 2: Compilar el APK de debug** en `mobile/`: `npm run build`, `npx cap sync android`, y en
   `mobile/android/`, `gradlew.bat assembleDebug` con `ANDROID_HOME` definido en línea → `BUILD SUCCESSFUL`. Comprobar
   que `git status --short` no muestra archivos de Android cambiados.
-- [ ] **Paso 3: Medir por CDP** (`mobile/scripts/cdp/README.md`): tamaño de la ventana, de la grilla y de una celda en
+- [x] **Paso 3: Medir por CDP** (`mobile/scripts/cdp/README.md`): tamaño de la ventana, de la grilla y de una celda en
   Inicio.
-- [ ] **Paso 4: Alejandro prueba** y se anota cada resultado:
-  - Abre en vertical y no gira al apaisar el teléfono.
-  - Arma una frase, la escucha y la envía, en chat 1 a 1 y en grupo.
-  - Las flechas se ven enteras y la barra del sistema no las tapa.
-  - En Ajustes, escribir un código con el teclado abierto no muestra el aviso de girar.
-  - Al cerrar sesión, la entrada se ve en vertical. Si no, se anota y se trata aparte.
+- [x] **Paso 4: Alejandro prueba** y se anota cada resultado *(se hizo por `adb` el 2026-12-22; detalle en el
+  registro del `ESTADO`)*:
+  - Abre en vertical y no gira al apaisar el teléfono. **La primera vez giraba (`BUG-14`); corregido, pasa.**
+  - Arma una frase, la escucha y la envía, en chat 1 a 1 y en grupo. **Pasa.**
+  - Las flechas se ven enteras y la barra del sistema no las tapa. **Se ven enteras; con la barra del sistema a la
+    vista no se probó, porque este teléfono la tiene oculta.**
+  - En Ajustes, escribir un código con el teclado abierto no muestra el aviso de girar. **Pasa.**
+  - Al cerrar sesión, la entrada se ve en vertical. Si no, se anota y se trata aparte. **Pasa con el teléfono derecho.**
 
 ---
 
@@ -381,14 +391,15 @@ git commit -m 'feat(dec-14): tablero vertical en telefonos y orientacion por dis
 - Modify: `ESTADO-DEL-PROYECTO.md` (filas `DEC-14`, `BUG-10`, `DEC-6`; un `BUG` nuevo; registro de cambios)
 - Modify: la spec (estado, y la celda calculada por la medida) y este plan (correcciones que trajo ejecutarlo)
 
-- [ ] **Paso 1: Actualizar el `ESTADO`** con lo que lista la sección 12 de la spec y las cifras de las tareas 3 y 4,
+- [x] **Paso 1: Actualizar el `ESTADO`** con lo que lista la sección 12 de la spec y las cifras de las tareas 3 y 4,
   cada una con su unidad, su denominador y qué quedó fuera. El `BUG` nuevo toma el primer número libre (hoy `BUG-13`).
   Queda pendiente y a la vista: el orden de Inicio, la validación de Kallpa, y que no se probó en ningún iPad real.
-- [ ] **Paso 2: Correr todos los pasos de `.github/workflows/ci.yml`.** Los dos trabajos son independientes y pueden ir
+- [x] **Paso 2: Correr todos los pasos de `.github/workflows/ci.yml`.** Los dos trabajos son independientes y pueden ir
   a la vez. En `web/`: `npm audit --omit=dev --audit-level=moderate`, `npm run lint`, `npm run typecheck`,
   `npm run test:run`, `npm run build`, `npm run test:smoke`, con las dos variables de relleno del workflow. En
   `mobile/`: los cuatro `cmp` de copias compartidas, `npm audit`, `npm run lint`, `npm run test:run`, `npm run build`.
-  → todos con código 0. `npm ci` se omite porque no cambian dependencias, y se dice en el reporte.
+  → todos con código 0. `npm ci` se omite porque no cambian dependencias, y se dice en el reporte. *(Al final entró una: se corrió
+  `npm ci --dry-run` en `mobile/`. Los de `web/` pasaron antes y `web/` no cambió desde entonces.)*
 - [ ] **Paso 3: Entregar el commit de documentos**
 
 ```powershell
