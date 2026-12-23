@@ -107,7 +107,8 @@ y este plan se corrige.
 | `DEC-7` ¿Repo público o privado? | Sin registrar | **2026-08-24 → sigue público** |
 
 Las tres de la tabla están registradas con su motivo en `ESTADO-DEL-PROYECTO.md` §7.2 y §7.3.
-**`DEC-6` (Mac vs. nube) sigue abierta y no bloquea nada hasta `E.6`.**
+~~**`DEC-6` (Mac vs. nube) sigue abierta y no bloquea nada hasta `E.6`.**~~ **Resuelta el 2026-12-22:** se usa la Mac
+que Alejandro ya tiene.
 
 **Por qué C y no B (el recomendado en su momento):** medido el 2026-08-24 sobre el árbol real —
 **0 Server Components, 0 `'use server'`, sin middleware, 35 de 58 archivos `'use client'`, y 21
@@ -1089,10 +1090,22 @@ equivalente web». Mismo modo de fallo, misma verificación.
 
 ### E.6 — iOS
 
-**Bloqueada por una decisión de gasto, no técnica.**
+~~**Bloqueada por una decisión de gasto, no técnica.**~~ **Desbloqueada el 2026-12-22 (`DEC-6`):** se usa la Mac que
+Alejandro ya tiene. Falta confirmar que corra Xcode 26 (macOS 15.6 o posterior). Repartirla a Kallpa es otra decisión,
+todavía abierta: ver la fila `DEC-6` del `ESTADO`.
+
+| Se puede hacer en Windows | Necesita la Mac |
+|---|---|
+| Generar el proyecto (`npx cap add ios`, probado fuera del repo el 2026-12-22) | Compilar y firmar con Xcode |
+| CORS para dos orígenes con `proxy.ts` (corrección 15), con su prueba en `test:auth` | Probar en el simulador: tablero, voz y giro |
+| Configuración: orientaciones y `UIRequiresFullScreen` en `Info.plist` | Comprobar que la sesión sobrevive a cerrar la app: `@supabase/ssr` usa cookies |
+
+**Compilar con Xcode 26, no con 27:** con el SDK de iOS 27, `UIRequiresFullScreen` deja de fijar la pantalla completa.
+
+Lo que sigue es el planteo anterior, y se conserva por el motivo:
 
 > **`DEC-6` — ¿Mac de segunda mano (~400–600 USD, una vez) o build en la nube (Codemagic: 500 min
-> M1/mes gratis)?** Pendiente.
+> M1/mes gratis)?** ~~Pendiente.~~ Resuelta, ver arriba.
 >
 > Lo que cambia: sin Mac **no hay Safari Web Inspector**, así que el WebView de iOS se depura a
 > ciegas y cada vuelta es push → build → instalar, minutos en vez de segundos.
