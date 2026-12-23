@@ -292,6 +292,35 @@ async function main() {
         const saleE = await e.db.rpc('leave_group', { p_group_id: s12 });
         record('sale el último miembro → el grupo sin administrador desaparece', !saleE.error && !(await verGrupo(s12)), `error ${saleE.error?.code}`);
 
+        // ── P0-2: el tipo de cuenta y el plan no los cambia el propio usuario ──────────────────
+        const verPerfil = async (id) => (await admin.from('profiles').select('user_type, plan_type, display_name').eq('id', id)).data?.[0];
+        const h = await crearUsuario('h'); usuarios.push(h);
+        h.db = comoCliente(await iniciarSesion(h));
+        // Lo mismo que manda OnboardingFlow: un upsert del perfil entero.
+        const alta = (extra) => h.db.from('profiles').upsert({ id: h.id, display_name: 'H', mode: 'communicator', user_type: 'communicator', plan_type: 'free', ...extra });
+
+        const altaPremium = await alta({ plan_type: 'premium' });
+        record('P0-2: crear el perfil ya con plan premium → 42501', altaPremium.error?.code === '42501' && !(await verPerfil(h.id)), `error ${altaPremium.error?.code ?? 'ninguno'}`);
+        const altaOk = await alta();
+        const altaOtraVez = await alta({ display_name: 'H2' });
+        const pH = await verPerfil(h.id);
+        record('P0-2: el alta normal entra, y repetirla también', !altaOk.error && !altaOtraVez.error && pH?.user_type === 'communicator' && pH?.display_name === 'H2',
+            `error ${altaOk.error?.code} ${altaOtraVez.error?.code}, ${JSON.stringify(pH)}`);
+        const tipo = await h.db.from('profiles').update({ user_type: 'companion' }).eq('id', h.id);
+        record('P0-2: la persona se cambia a cuidador → 42501', tipo.error?.code === '42501' && (await verPerfil(h.id))?.user_type === 'communicator', `error ${tipo.error?.code ?? 'ninguno'}`);
+        const tipoUpsert = await alta({ user_type: 'companion' });
+        record('P0-2: lo mismo por upsert → 42501', tipoUpsert.error?.code === '42501' && (await verPerfil(h.id))?.user_type === 'communicator', `error ${tipoUpsert.error?.code ?? 'ninguno'}`);
+        const tipoNulo = await h.db.from('profiles').update({ user_type: null }).eq('id', h.id);
+        record('P0-2: vaciar el tipo para elegirlo de nuevo → 42501', tipoNulo.error?.code === '42501', `error ${tipoNulo.error?.code ?? 'ninguno'}`);
+        const plan = await h.db.from('profiles').update({ plan_type: 'premium' }).eq('id', h.id);
+        record('P0-2: ponerse plan premium → 42501', plan.error?.code === '42501' && (await verPerfil(h.id))?.plan_type === 'free', `error ${plan.error?.code ?? 'ninguno'}`);
+        const nombre = await h.db.from('profiles').update({ display_name: 'H3', avatar_url: 'https://x.test/a.png', tts_rate: 1.2 }).eq('id', h.id);
+        record('P0-2: control, sigue pudiendo cambiar nombre, foto y voz', !nombre.error && (await verPerfil(h.id))?.display_name === 'H3', `error ${nombre.error?.code}`);
+        const servidor = await admin.from('profiles').update({ plan_type: 'premium', user_type: null }).eq('id', h.id);
+        record('P0-2: control, el servidor sí puede cambiar plan y tipo', !servidor.error && (await verPerfil(h.id))?.plan_type === 'premium', `error ${servidor.error?.code}`);
+        const primera = await h.db.from('profiles').update({ user_type: 'companion' }).eq('id', h.id);
+        record('P0-2: un perfil viejo sin tipo puede elegirlo una vez', !primera.error && (await verPerfil(h.id))?.user_type === 'companion', `error ${primera.error?.code}`);
+
         // Control: un token alterado no puede pasar por bueno.
         const r6 = await post('/api/cloudinary/sign', `${token.slice(0, -4)}xxxx`);
         record('token alterado → 401', r6.status === 401, `status ${r6.status}`);
