@@ -11,7 +11,7 @@
  * Height: 80px — compact but tappable.
  */
 
-import { memo } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { Volume2, Delete, Send, Loader2 } from 'lucide-react';
 import { useBoardStore } from '@/lib/store/useBoardStore';
 import { useSpeech } from '@/lib/hooks/useSpeech';
@@ -87,6 +87,13 @@ export const SentenceBar = memo(function SentenceBar({
     const removeLastWord = useBoardStore((s) => s.removeLastWord);
     const { speak, isSpeaking } = useSpeech();
 
+    // En un teléfono en vertical entran 3 fichas: sin esto, la cuarta palabra se oye pero no se ve.
+    const fichasRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const fichas = fichasRef.current;
+        if (fichas) fichas.scrollLeft = fichas.scrollWidth;
+    }, [sentence.length]);
+
     const isEmpty = sentence.length === 0;
     const sentenceText = sentence.map((p) => p.label).join(' ');
     const showSpeak = actionMode === 'board';
@@ -98,7 +105,7 @@ export const SentenceBar = memo(function SentenceBar({
             style={{ minHeight: 90 }}
         >
             {/* ── Sentence chips ── */}
-            <div className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-2 overflow-x-auto scrollbar-hide bg-white">
+            <div ref={fichasRef} className="flex-1 min-w-0 flex items-center gap-2 px-2.5 py-2 overflow-x-auto scrollbar-hide bg-white">
                 {isEmpty ? (
                     <p className="text-sm text-gray-500 italic select-none whitespace-nowrap font-semibold px-2">
                         Toca pictogramas para construir una frase…

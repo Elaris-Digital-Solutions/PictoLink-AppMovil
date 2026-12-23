@@ -33,9 +33,14 @@ import { useSpeech } from '@/lib/hooks/useSpeech';
 
 import { SentenceBar } from '@/components/board/SentenceBar';
 import { AACBoard } from '@/components/board/AACBoard';
+import { TableroVertical } from '@/components/board/TableroVertical';
 import { getPictoImageUrl, getPathNodes } from '@/lib/pictograms/catalog';
 import type { PictoNode } from '@/types';
+import { esTelefono } from '@/lib/esTelefono';
 import { cn } from '@/lib/utils';
+
+// DEC-14: un dispositivo no cambia de tamaño mientras la app está abierta, así que se decide una vez.
+const Tablero = esTelefono() ? TableroVertical : AACBoard;
 
 const BRAND_ORANGE = '#FF8844';
 const BRAND_ORANGE_DARK = '#C85F27';
@@ -827,11 +832,11 @@ function ConversationBoard({
                     <button onClick={onBack} className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 bg-white/20 hover:bg-white/30 active:scale-95 transition-all text-white shadow-sm ml-1 border-2 border-white/30">
                         <ArrowLeft size={26} strokeWidth={2.5} className="text-white" />
                     </button>
-                    <div className="ml-1 border-2 border-white/40 rounded-full shadow-sm bg-white/10 p-0.5 relative z-10 hidden sm:block">
+                    <div className="ml-1 border-2 border-white/40 rounded-full shadow-sm bg-white/10 p-0.5 relative z-10 flex-shrink-0">
                         <Avatar contact={contact} size="sm" />
                     </div>
                     <InlineReply contact={contact} />
-                    <button onClick={() => setShowThread(true)} className="h-12 px-5 md:px-6 rounded-[1rem] flex items-center justify-center gap-2 font-black text-base transition-transform shadow-md bg-white text-[#FF8844] active:bg-[#FFF4ED] active:scale-95 ml-1 mr-1 border-b-4 border-[#FFD5BF]">
+                    <button onClick={() => setShowThread(true)} aria-label="Historial" className="h-12 px-5 md:px-6 rounded-[1rem] flex items-center justify-center gap-2 font-black text-base transition-transform shadow-md bg-white text-[#FF8844] active:bg-[#FFF4ED] active:scale-95 ml-1 mr-1 border-b-4 border-[#FFD5BF]">
                         <MessageSquare size={22} fill="currentColor" />
                         <span className="hidden sm:inline">Historial</span>
                         {msgCount > 0 && (
@@ -847,7 +852,7 @@ function ConversationBoard({
 
             <main className="flex-1 flex flex-col overflow-hidden min-h-0">
                 <div className="flex-1 min-h-0 overflow-hidden">
-                    <AACBoard onWordAdd={addWord} onNavigate={() => {}} />
+                    <Tablero onWordAdd={addWord} onNavigate={() => {}} />
                 </div>
             </main>
 
@@ -917,11 +922,11 @@ function GroupConversationBoard({
                     <button onClick={onBack} className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 bg-white/20 hover:bg-white/30 active:scale-95 text-white border-2 border-white/30 ml-1">
                         <ArrowLeft size={26} strokeWidth={2.5} />
                     </button>
-                    <div className="ml-1 hidden sm:block border-2 border-white/40 rounded-full">
+                    <div className="ml-1 flex-shrink-0 border-2 border-white/40 rounded-full">
                         <GroupAvatar group={group} size="sm" />
                     </div>
                     <GroupInlineReply group={group} />
-                    <button onClick={() => setShowHistorial(true)} className="h-12 px-5 rounded-[1rem] flex items-center justify-center gap-2 font-black text-base bg-white active:scale-95 shadow-md border-b-4 ml-1 mr-1"
+                    <button onClick={() => setShowHistorial(true)} aria-label="Historial" className="h-12 px-5 rounded-[1rem] flex items-center justify-center gap-2 font-black text-base bg-white active:scale-95 shadow-md border-b-4 ml-1 mr-1"
                         style={{ color: GROUP_COLOR, borderColor: GROUP_BG }}>
                         <MessageSquare size={22} fill="currentColor" />
                         <span className="hidden sm:inline">Historial</span>
@@ -935,7 +940,7 @@ function GroupConversationBoard({
 
             <main className="flex-1 flex flex-col overflow-hidden min-h-0">
                 <div className="flex-1 min-h-0 overflow-hidden">
-                    <AACBoard onWordAdd={addWord} onNavigate={() => {}} />
+                    <Tablero onWordAdd={addWord} onNavigate={() => {}} />
                 </div>
             </main>
 

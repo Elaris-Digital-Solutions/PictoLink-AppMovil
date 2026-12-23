@@ -7,6 +7,7 @@ import { useProfileStore } from '@/lib/store/useProfileStore';
 import { createClient } from '@/lib/supabase/client';
 import { classifyGetUser } from '@/lib/sessionCheck';
 import { subscribeToPush } from '@/lib/notifications';
+import { esTelefono, hayQueGirar } from '@/lib/esTelefono';
 
 // ─── AppShell ───────────────────────────────────────────────────────────────────
 // Single-column layout: page content fills all space, universal bottom nav
@@ -178,12 +179,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }, [hydrated]);
 
     // ── Orientation lock ─────────────────────────────────────────────────────────
-    // Only AAC users (mode = 'communicator') on AAC routes are locked to landscape.
+    // Only AAC users (mode = 'communicator') on AAC routes are locked: portrait on
+    // phones, landscape on tablets (DEC-14).
     // Onboarding (mode unknown), caregivers, and root / all run free.
     //
     // Whitelist matters: PWA start_url is '/' and a blacklist ("not /onboarding,
-    // not /cuidador") would lock landscape on the initial frame before routing
-    // decides where the user belongs — trapping caregivers in landscape.
+    // not /cuidador") would lock the screen on the initial frame before routing
+    // decides where the user belongs — trapping caregivers in it.
     useEffect(() => {
         const orientation = (screen as any).orientation;
         if (!orientation) return;
@@ -194,7 +196,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         const shouldLock = isAacUser && onAacRoute;
 
         if (shouldLock) {
-            orientation.lock?.('landscape').catch?.(() => {});
+            orientation.lock?.(esTelefono() ? 'portrait' : 'landscape').catch?.(() => {});
         } else {
             try { orientation.unlock?.(); } catch { /* no-op */ }
         }
@@ -274,14 +276,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // a visual fallback for browsers where screen.orientation.lock() doesn't work.
     const AAC_ROUTES = ['/chat', '/dashboard', '/settings'];
     const onAacRoute = !!pathname && AAC_ROUTES.some(r => pathname.startsWith(r));
-    const showLandscapeGuard = mode === 'communicator' && onAacRoute;
+    const showAvisoGirar = mode === 'communicator' && onAacRoute;
 
     return (
         <div className={`flex flex-col h-dvh w-full overflow-hidden bg-white safe-area-pt safe-area-px ${hideNav ? 'safe-area-pb' : ''}`}>
             {/* Page content — flex-1 so it fills everything above the nav */}
             <main className={`flex-1 min-h-0 ${mainOverflow} relative`}>
                 {children}
-                {showLandscapeGuard && <LandscapeGuard />}
+                {showAvisoGirar && <AvisoGirar />}
             </main>
 
             {/* Bottom navigation — AAC Communicator only */}
@@ -290,34 +292,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
 }
 
-// ─── LandscapeGuard ─────────────────────────────────────────────────────────────
-// Visual fallback for AAC users when the device is held in portrait.
+// ─── AvisoGirar ─────────────────────────────────────────────────────────────────
+// Visual fallback for AAC users when the device is held the wrong way: portrait on
+// tablets, landscape on phones (DEC-14).
 // Used in addition to screen.orientation.lock() — covers browsers/contexts
 // where the API is unavailable or fails silently.
 
-function LandscapeGuard() {
-    const [isPortrait, setIsPortrait] = useState(false);
+function AvisoGirar() {
+    const [malGirado, setMalGirado] = useState(false);
+    const telefono = esTelefono();
 
     useEffect(() => {
-        const check = () => setIsPortrait(window.innerHeight > window.innerWidth);
+        const check = () => setMalGirado(hayQueGirar(
+            telefono,
+            { ancho: window.innerWidth, alto: window.innerHeight },
+            window.screen.orientation?.type,
+        ));
         check();
+        // Los dos eventos: si `resize` llega antes de que cambie `orientation.type`, el aviso
+        // quedaría pegado tapando el tablero hasta el próximo cambio de tamaño.
+        const orientacion = window.screen.orientation;
         window.addEventListener('resize', check);
-        return () => window.removeEventListener('resize', check);
-    }, []);
+        orientacion?.addEventListener?.('change', check);
+        return () => {
+            window.removeEventListener('resize', check);
+            orientacion?.removeEventListener?.('change', check);
+        };
+    }, [telefono]);
 
-    if (!isPortrait) return null;
+    if (!malGirado) return null;
+
+    const vertical = <div className="w-6 h-9 border-2 border-current rounded-sm" />;
+    const horizontal = <div className="w-9 h-6 border-2 border-current rounded-sm" />;
 
     return (
         <div className="fixed inset-0 z-[9999] bg-[#1a0a00] flex flex-col items-center justify-center text-white text-center p-8 select-none">
             <div className="text-7xl mb-6" style={{ animation: 'spin 2s linear infinite' }}>📱</div>
             <h2 className="text-3xl font-black mb-3" style={{ color: '#FF8844' }}>Gira tu dispositivo</h2>
             <p className="text-gray-300 text-lg leading-relaxed max-w-[280px]">
-                PictoLink está diseñado para usarse en <strong>modo horizontal</strong>
+                PictoLink está diseñado para usarse en <strong>modo {telefono ? 'vertical' : 'horizontal'}</strong>
             </p>
             <div className="mt-8 flex items-center gap-2 text-sm text-gray-500">
-                <div className="w-6 h-9 border-2 border-gray-600 rounded-sm" />
+                <span className="text-gray-600">{telefono ? horizontal : vertical}</span>
                 <span className="text-2xl">→</span>
-                <div className="w-9 h-6 border-2 border-[#FF8844] rounded-sm" />
+                <span className="text-[#FF8844]">{telefono ? vertical : horizontal}</span>
             </div>
         </div>
     );
