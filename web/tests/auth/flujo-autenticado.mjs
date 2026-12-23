@@ -244,6 +244,54 @@ async function main() {
         record('código de un grupo borrado → el mismo error que usado', !borrar.error && mismoError(huerfano),
             `delete ${borrar.error?.code}, error ${huerfano.error?.code}`);
 
+        // ── SEC-12: borrar la cuenta del creador no destruye el grupo de los demás ─────────────
+        // d crea; e (persona) entra primero, f (cuidador) segundo, j (institución) tercera.
+        const d = await crearCuenta('d', 'companion'); usuarios.push(d);
+        const e = await crearCuenta('e', 'communicator'); usuarios.push(e);
+        const f = await crearCuenta('f', 'companion'); usuarios.push(f);
+        const j = await crearCuenta('j', 'institution'); usuarios.push(j);
+        const borrarCuenta = async (u) => (await admin.auth.admin.deleteUser(u.id)).error;
+        const verGrupo = async (id) => (await admin.from('groups').select('id, created_by').eq('id', id)).data?.[0];
+        const autores = async (id) => ((await admin.from('group_messages').select('sender_id').eq('group_id', id)).data ?? [])
+            .map((m) => m.sender_id).sort().join();
+        const decir = (quien, id) => quien.db.from('group_messages').insert({ group_id: id, sender_id: quien.id, content: 'hola' });
+
+        const s12 = (await d.db.rpc('create_group', { p_name: 'SEC-12' })).data?.id;
+        const k12 = (await generar(d, { p_group_id: s12, p_count: 3 })).codes ?? [];
+        for (const [n, u] of [e, f, j].entries()) await canjear(u, k12[n]);
+        for (const u of [d, e, f, j]) await decir(u, s12);
+        const soloD = (await d.db.rpc('create_group', { p_name: 'solo D' })).data?.id;
+        record('SEC-12 preparación: 4 mensajes de 4 autores y un grupo con sólo D',
+            (await autores(s12)) === [d.id, e.id, f.id, j.id].sort().join() && !!soloD, `autores ${await autores(s12)}`);
+
+        const robo = await d.db.from('groups').update({ created_by: null }).eq('id', s12).select();
+        record('el creador no puede soltar el grupo con un UPDATE directo', !!robo.error && (await verGrupo(s12))?.created_by === d.id,
+            `error ${robo.error?.code}, created_by ${(await verGrupo(s12))?.created_by}`);
+
+        const e1 = await borrarCuenta(d);
+        const g1 = await verGrupo(s12);
+        record('se borra D → el grupo pasa a F, el cuidador más antiguo (no a E, que es persona)', !e1 && g1?.created_by === f.id,
+            `error ${e1?.message}, created_by ${g1?.created_by}`);
+        record('se borra D → quedan los mensajes de los demás', (await autores(s12)) === [e.id, f.id, j.id].sort().join(), `autores ${await autores(s12)}`);
+        record('se borra D → su grupo sin nadie más desaparece', !(await verGrupo(soloD)), 'sigue');
+        const kF = await generar(f, { p_group_id: s12 });
+        const kJ = await generar(j, { p_group_id: s12 });
+        record('F administra el grupo heredado y J no', kF.codes?.length === 1 && kJ.error?.code === '42501', `F ${kF.error?.code}, J ${kJ.error?.code}`);
+
+        const e2 = await borrarCuenta(f);
+        const g2 = await verGrupo(s12);
+        record('se borra F → el grupo pasa a J, la institución', !e2 && g2?.created_by === j.id, `error ${e2?.message}, created_by ${g2?.created_by}`);
+        const e3 = await borrarCuenta(j);
+        const g3 = await verGrupo(s12);
+        record('se borra J → el grupo sigue sin administrador', !e3 && !!g3 && g3.created_by === null, `error ${e3?.message}, grupo ${JSON.stringify(g3)}`);
+        const mE = await decir(e, s12);
+        const leeE = (await e.db.from('group_messages').select('sender_id').eq('group_id', s12)).data?.length;
+        record('E sigue leyendo y escribiendo en el grupo sin administrador', !mE.error && leeE === 2, `error ${mE.error?.code}, lee ${leeE}`);
+        const editaE = await e.db.rpc('update_group_with_members', { p_group_id: s12, p_name: 'mío' });
+        record('sin administrador, la persona no puede editarlo', editaE.error?.code === '42501', `error ${editaE.error?.code ?? 'ninguno'}`);
+        const saleE = await e.db.rpc('leave_group', { p_group_id: s12 });
+        record('sale el último miembro → el grupo sin administrador desaparece', !saleE.error && !(await verGrupo(s12)), `error ${saleE.error?.code}`);
+
         // Control: un token alterado no puede pasar por bueno.
         const r6 = await post('/api/cloudinary/sign', `${token.slice(0, -4)}xxxx`);
         record('token alterado → 401', r6.status === 401, `status ${r6.status}`);
