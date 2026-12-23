@@ -1082,7 +1082,7 @@ equivalente web». Mismo modo de fallo, misma verificación.
 | # | Tarea |
 |---|---|
 | E.5.1 | TTS nativo sustituyendo `lib/hooks/useSpeech.ts` (108 líneas), con fallback a `speechSynthesis` |
-| E.5.2 | Orientación nativa sustituyendo `AppShell.tsx:181-190` — *Android hecho el 2026-12-22 (`BUG-14`); falta iOS* |
+| E.5.2 | Orientación nativa sustituyendo `AppShell.tsx:181-190` — *Android hecho el 2026-12-22 (`BUG-14`); iOS configurado ese día en `E.6`, sin probar* |
 | E.5.3 | Deep links |
 | E.5.4 | `DEC-4`: decidir si el STT se elimina o se implementa nativo. **Hoy es código muerto** (`QA-2`) |
 
@@ -1096,11 +1096,38 @@ todavía abierta: ver la fila `DEC-6` del `ESTADO`.
 
 | Se puede hacer en Windows | Necesita la Mac |
 |---|---|
-| Generar el proyecto (`npx cap add ios`, probado fuera del repo el 2026-12-22) | Compilar y firmar con Xcode |
-| CORS para dos orígenes con `proxy.ts` (corrección 15), con su prueba en `test:auth` | Probar en el simulador: tablero, voz y giro |
-| Configuración: orientaciones y `UIRequiresFullScreen` en `Info.plist` | Comprobar que la sesión sobrevive a cerrar la app: `@supabase/ssr` usa cookies |
+| Generar el proyecto con `npx cap add ios` *(hecho el 2026-12-22)* | Compilar y firmar con Xcode |
+| CORS para dos orígenes *(hecho el 2026-12-22, sin `proxy.ts`: corrección 16)* | Probar en el simulador: tablero, voz y giro |
+| `UIRequiresFullScreen` y permiso de cámara en `Info.plist` *(hecho el 2026-12-22)* | Comprobar que la sesión sobrevive a cerrar la app: `@supabase/ssr` usa cookies |
 
 **Compilar con Xcode 26, no con 27:** con el SDK de iOS 27, `UIRequiresFullScreen` deja de fijar la pantalla completa.
+
+**Preparación desde Windows — 2026-12-22**, rama `feature/e6-ios-preparacion`. Detalle y cifras en el registro del
+`ESTADO`. Nada de esto se compiló todavía.
+
+> **Correcciones que trajo ejecutarlo:**
+> 16. **No hizo falta `proxy.ts` (corrige la 15).** `headers()` de `next.config.ts` admite condiciones con `has`: una
+>     regla por origen de la app, que sólo se aplica si la cabecera `Origin` coincide entera. De paso, un origen ajeno ya
+>     no recibe permiso; antes, la cabecera de Android salía para todos. Lo comprueba `test:smoke`, que corre en el gate.
+> 17. **`npm ci` borra `node_modules` antes de instalar y falla a medias en Windows si hay un `vite` abierto**, porque no
+>     puede borrar un archivo en uso. Antes de correrlo, cerrar los servidores. Se repuso con `npm install --no-save`.
+
+**Pasos en la Mac** (macOS 15.6 o posterior, Xcode 26 y no 27, Node 22):
+
+1. Clonar el repo y crear `web/.env.local` **sólo con las líneas `NEXT_PUBLIC_`** del de Windows: no está en git, y el
+   resto son secretos que la app no usa.
+2. En `mobile/`: `npm ci`, `npm run build`, `npx cap sync ios`, `npx cap open ios`.
+3. En Xcode, elegir un iPad del simulador y pulsar Run. Para el simulador no hace falta cuenta de Apple.
+
+**Qué comprobar ahí:**
+
+- [ ] Inicia sesión, y la sesión sigue después de cerrar la app y volver a abrirla (`@supabase/ssr` guarda cookies).
+- [ ] El tablero horizontal se ve completo, y la persona no puede ponerlo en vertical; el cuidador sí gira.
+- [ ] **Con el iPad apaisado hacia los dos lados.** `@capacitor/screen-orientation` 8.0.3 traduce `landscape` a un solo
+      lado (`ScreenOrientation.swift`), así que del otro el tablero podría verse al revés. Leído en el código, no visto.
+- [ ] La voz suena al tocar un pictograma.
+- [ ] Fotos y `/api`: contra producción fallan hasta que el cambio de CORS llegue a `main`.
+- [ ] La cámara, sólo en un iPad real: el simulador no tiene.
 
 Lo que sigue es el planteo anterior, y se conserva por el motivo:
 
