@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { ScreenOrientation } from '@capacitor/screen-orientation';
 import { usePathname, useRouter } from '@/lib/navigation';
 import { BottomNav } from './TopBar';
 import { useProfileStore } from '@/lib/store/useProfileStore';
@@ -187,19 +189,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // not /cuidador") would lock the screen on the initial frame before routing
     // decides where the user belongs — trapping caregivers in it.
     useEffect(() => {
-        const orientation = (screen as any).orientation;
-        if (!orientation) return;
-
         const AAC_ROUTES = ['/chat', '/dashboard', '/settings'];
         const onAacRoute = !!pathname && AAC_ROUTES.some(r => pathname.startsWith(r));
         const isAacUser = mode === 'communicator';
         const shouldLock = isAacUser && onAacRoute;
 
-        if (shouldLock) {
-            orientation.lock?.(esTelefono() ? 'portrait' : 'landscape').catch?.(() => {});
-        } else {
-            try { orientation.unlock?.(); } catch { /* no-op */ }
-        }
+        // El WebView de Android no implementa screen.orientation.lock() (BUG-14): lo hace el plugin.
+        const pedido = shouldLock
+            ? ScreenOrientation.lock({ orientation: esTelefono() ? 'portrait' : 'landscape' })
+            : ScreenOrientation.unlock();
+        pedido.catch((e) => {
+            // En un navegador de escritorio es lo esperado, y queda AvisoGirar. En la app es una falla.
+            if (Capacitor.isNativePlatform()) console.error('[orientacion] el plugin falló', e);
+        });
     }, [pathname, mode]);
 
     // ── Route guard ─────────────────────────────────────────────────────────────
@@ -273,7 +275,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     const mainOverflow = onOnboarding ? 'overflow-y-auto' : 'overflow-hidden';
 
     // The "rotate your device" overlay only applies to AAC users on AAC routes —
-    // a visual fallback for browsers where screen.orientation.lock() doesn't work.
+    // a visual fallback for browsers where the lock doesn't work.
     const AAC_ROUTES = ['/chat', '/dashboard', '/settings'];
     const onAacRoute = !!pathname && AAC_ROUTES.some(r => pathname.startsWith(r));
     const showAvisoGirar = mode === 'communicator' && onAacRoute;
@@ -295,8 +297,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 // ─── AvisoGirar ─────────────────────────────────────────────────────────────────
 // Visual fallback for AAC users when the device is held the wrong way: portrait on
 // tablets, landscape on phones (DEC-14).
-// Used in addition to screen.orientation.lock() — covers browsers/contexts
-// where the API is unavailable or fails silently.
+// Used in addition to the ScreenOrientation lock — covers browsers where it is unavailable.
 
 function AvisoGirar() {
     const [malGirado, setMalGirado] = useState(false);
