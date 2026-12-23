@@ -71,6 +71,13 @@ const API_SIN_SESION = [
     ['/api/push/send', 401],
 ];
 
+/**
+ * CORS de /api: los dos orígenes de la app (E.6) y ninguno más. Los ajenos son el control:
+ * se parecen a los buenos para que una condición mal anclada los deje pasar y se note.
+ */
+const ORIGENES_APP = ['https://localhost', 'capacitor://localhost'];
+const ORIGENES_AJENOS = ['https://localhost.ajeno.com', 'https://localhost:3000', 'xcapacitor://localhost'];
+
 /** Rutas cuyos assets se verifican uno por uno. */
 const ASSET_ROUTES = ['/'];
 
@@ -120,6 +127,33 @@ async function checkApiSinSesion() {
         confirm.status === 307 && (confirm.headers.get('location') ?? '').endsWith('/onboarding?auth_error=enlace'),
         `obtenido ${confirm.status} → ${confirm.headers.get('location')}`,
     );
+}
+
+async function checkCors() {
+    for (const origen of [...ORIGENES_APP, ...ORIGENES_AJENOS]) {
+        const esperado = ORIGENES_APP.includes(origen) ? origen : null;
+        const url = `${BASE}/api/cloudinary/sign`;
+        const pre = await fetch(url, {
+            method: 'OPTIONS',
+            headers: {
+                Origin: origen,
+                'Access-Control-Request-Method': 'POST',
+                'Access-Control-Request-Headers': 'authorization,content-type',
+            },
+        });
+        // El 401 también tiene que llevarla, o la app ve un error de red en vez de «sin sesión».
+        const res = await fetch(url, { method: 'POST', headers: { Origin: origen }, body: '{}' });
+        for (const [tipo, r] of [['preflight', pre], ['respuesta', res]]) {
+            const acao = r.headers.get('access-control-allow-origin');
+            const pideAuth = (r.headers.get('access-control-allow-headers') ?? '').toLowerCase().includes('authorization');
+            const varia = (r.headers.get('vary') ?? '').toLowerCase().includes('origin');
+            record(
+                `cors ${tipo} ${origen} → ${esperado ? 'permitido' : 'negado'}`,
+                acao === esperado && varia && (!esperado || pideAuth),
+                `allow-origin ${acao}, authorization ${pideAuth}, vary origin ${varia}`,
+            );
+        }
+    }
 }
 
 // ── Arranque del servidor ─────────────────────────────────────────────────────
@@ -193,6 +227,7 @@ async function main() {
         await checkRoutes();
         await checkAssets();
         await checkApiSinSesion();
+        await checkCors();
     } finally {
         server?.kill();
     }
