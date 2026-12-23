@@ -1081,7 +1081,7 @@ equivalente web». Mismo modo de fallo, misma verificación.
 | # | Tarea |
 |---|---|
 | E.5.1 | TTS nativo sustituyendo `lib/hooks/useSpeech.ts` (108 líneas), con fallback a `speechSynthesis` |
-| E.5.2 | Orientación nativa sustituyendo `AppShell.tsx:181-190` |
+| E.5.2 | Orientación nativa sustituyendo `AppShell.tsx:181-190` — *Android hecho el 2026-12-22 (`BUG-14`); falta iOS* |
 | E.5.3 | Deep links |
 | E.5.4 | `DEC-4`: decidir si el STT se elimina o se implementa nativo. **Hoy es código muerto** (`QA-2`) |
 
