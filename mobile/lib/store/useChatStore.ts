@@ -53,6 +53,8 @@ interface ChatStore {
 
     // ── Messages ───────────────────────────────────────────────────────────────
     messages: ChatMessage[];
+    /** Contacto cuyo historial ya cargó. Va en el mismo `set` que `messages` (BUG-15). */
+    historialDe: string | null;
     isSending: boolean;
     isLoading: boolean;
     error: string | null;
@@ -181,7 +183,7 @@ export const useChatStore = create<ChatStore>()((set, get) => ({
     setCurrentContact: (contactId, profileId) => {
         const { unsubscribeFromMessages, subscribeToMessages, loadMessages, markAsRead } = get();
         unsubscribeFromMessages();
-        set({ currentContactId: contactId, messages: [], _currentProfileId: profileId });
+        set({ currentContactId: contactId, messages: [], historialDe: null, _currentProfileId: profileId });
 
         // Mark existing unread messages as read immediately when opening a chat
         markAsRead(contactId, profileId);
@@ -199,6 +201,7 @@ export const useChatStore = create<ChatStore>()((set, get) => ({
     // ── Messages ───────────────────────────────────────────────────────────────
 
     messages: [],
+    historialDe: null,
     isSending: false,
     isLoading: false,
     error: null,
@@ -215,7 +218,7 @@ export const useChatStore = create<ChatStore>()((set, get) => ({
                 .limit(100);
 
             if (error) throw error;
-            set({ messages: (data ?? []) as ChatMessage[] });
+            set({ messages: (data ?? []) as ChatMessage[], historialDe: contactId });
         } catch (e: any) {
             const msg: string = e?.message ?? 'Error cargando mensajes';
             set({ error: msg });
