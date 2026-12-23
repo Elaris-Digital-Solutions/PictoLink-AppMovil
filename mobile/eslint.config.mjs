@@ -14,7 +14,7 @@ import prettierCompat from 'eslint-config-prettier/flat';
 // El plugin @next/next se carga porque el código trae `eslint-disable … @next/next/…`.
 const eslintConfig = [
     // android/ es el proyecto nativo de Capacitor: el JS que trae es generado (copia de dist/ y el puente).
-    { ignores: ['dist/**', 'node_modules/**', 'android/**'] },
+    { ignores: ['dist/**', 'node_modules/**', 'android/**', 'ios/**'] },
 
     {
         // + cjs respecto de eslint-config-next: aquí existe postcss.config.cjs.
