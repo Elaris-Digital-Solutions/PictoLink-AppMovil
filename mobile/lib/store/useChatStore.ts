@@ -214,11 +214,12 @@ export const useChatStore = create<ChatStore>()((set, get) => ({
                 .from('messages')
                 .select('*')
                 .or(`and(sender_id.eq.${profileId},receiver_id.eq.${contactId}),and(sender_id.eq.${contactId},receiver_id.eq.${profileId})`)
-                .order('created_at', { ascending: true })
+                .order('created_at', { ascending: false })
                 .limit(100);
 
             if (error) throw error;
-            set({ messages: (data ?? []) as ChatMessage[], historialDe: contactId });
+            // Los 100 más nuevos, dados vuelta: pedidos de viejo a nuevo, del 101 en adelante no se veían (BUG-18).
+            set({ messages: ((data ?? []) as ChatMessage[]).reverse(), historialDe: contactId });
         } catch (e: any) {
             const msg: string = e?.message ?? 'Error cargando mensajes';
             set({ error: msg });

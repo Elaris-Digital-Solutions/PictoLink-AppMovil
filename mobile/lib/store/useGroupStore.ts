@@ -270,7 +270,7 @@ export const useGroupStore = create<GroupStore>()((set, get) => ({
                 .from('group_messages')
                 .select('*, sender:profiles!sender_id(display_name, avatar_url)')
                 .eq('group_id', groupId)
-                .order('created_at', { ascending: true })
+                .order('created_at', { ascending: false })
                 .limit(100);
 
             if (error) throw error;
@@ -421,9 +421,10 @@ export const useGroupStore = create<GroupStore>()((set, get) => ({
                 .from('group_messages')
                 .select('*, sender:profiles!sender_id(display_name, avatar_url)')
                 .eq('group_id', groupId)
-                .order('created_at', { ascending: true })
+                .order('created_at', { ascending: false })
                 .limit(100);
-            if (data) set({ groupMessages: data.map(rawToGroupMessage), historialDe: groupId });
+            // De nuevo a viejo, para que el límite deje los últimos (BUG-18); acá se dan vuelta.
+            if (data) set({ groupMessages: data.map(rawToGroupMessage).reverse(), historialDe: groupId });
         }, 5000);
 
         set({ _groupChannel: channel, _groupPollInterval: interval });
