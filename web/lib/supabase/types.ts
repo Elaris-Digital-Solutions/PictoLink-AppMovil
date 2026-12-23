@@ -95,7 +95,7 @@ export interface Database {
                     id: string;
                     name: string;
                     description: string | null;
-                    created_by: string;
+                    created_by: string | null;
                     avatar_url: string | null;
                     created_at: string;
                 };

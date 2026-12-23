@@ -37,7 +37,8 @@ export interface Group {
     name: string;
     description: string | null;
     avatarUrl: string | null;
-    createdBy: string;
+    /** null: el administrador borró su cuenta y no quedó quien lo herede (SEC-12) */
+    createdBy: string | null;
     createdAt: string;
     /** UUIDs of all members — used to target push notifications */
     memberIds: string[];
