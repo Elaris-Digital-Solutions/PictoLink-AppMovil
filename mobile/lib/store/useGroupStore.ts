@@ -72,6 +72,8 @@ interface GroupStore {
     // ── Current group messages ─────────────────────────────────────────────────
     currentGroupId: string | null;
     groupMessages: GroupMessage[];
+    /** Grupo cuyo historial ya cargó. Va en el mismo `set` que `groupMessages` (BUG-15). */
+    historialDe: string | null;
     isLoadingMessages: boolean;
     loadGroupMessages: (groupId: string) => Promise<void>;
     sendGroupMessage: (
@@ -255,12 +257,13 @@ export const useGroupStore = create<GroupStore>()((set, get) => ({
 
     currentGroupId: null,
     groupMessages: [],
+    historialDe: null,
     isLoadingMessages: false,
 
     loadGroupMessages: async (groupId) => {
         // Clear previous group's messages immediately so there's no flash of
         // stale content while the new group's messages are loading.
-        set({ isLoadingMessages: true, currentGroupId: groupId, groupMessages: [] });
+        set({ isLoadingMessages: true, currentGroupId: groupId, groupMessages: [], historialDe: null });
         try {
             const sb = getSupabase();
             const { data, error } = await sb
@@ -282,7 +285,7 @@ export const useGroupStore = create<GroupStore>()((set, get) => ({
                 const merged = [...fromDb, ...rtOnly].sort(
                     (a, b) => a.created_at.localeCompare(b.created_at)
                 );
-                return { groupMessages: merged, isLoadingMessages: false };
+                return { groupMessages: merged, historialDe: groupId, isLoadingMessages: false };
             });
         } catch (e: any) {
             console.error('[groups] loadGroupMessages:', e?.message);
@@ -420,7 +423,7 @@ export const useGroupStore = create<GroupStore>()((set, get) => ({
                 .eq('group_id', groupId)
                 .order('created_at', { ascending: true })
                 .limit(100);
-            if (data) set({ groupMessages: data.map(rawToGroupMessage) });
+            if (data) set({ groupMessages: data.map(rawToGroupMessage), historialDe: groupId });
         }, 5000);
 
         set({ _groupChannel: channel, _groupPollInterval: interval });
@@ -435,6 +438,7 @@ export const useGroupStore = create<GroupStore>()((set, get) => ({
             _groupPollInterval: null,
             currentGroupId: null,
             groupMessages: [],
+            historialDe: null,
         });
     },
 

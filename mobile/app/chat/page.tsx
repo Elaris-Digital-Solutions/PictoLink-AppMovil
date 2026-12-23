@@ -30,6 +30,7 @@ import { useChatStore } from '@/lib/store/useChatStore';
 import { useGroupStore, type Group, type GroupMessage, type MemberProfile } from '@/lib/store/useGroupStore';
 import { useProfileStore } from '@/lib/store/useProfileStore';
 import { useSpeech } from '@/lib/hooks/useSpeech';
+import { useLeerMensajeNuevo } from '@/lib/hooks/useLeerMensajeNuevo';
 
 import { SentenceBar } from '@/components/board/SentenceBar';
 import { AACBoard } from '@/components/board/AACBoard';
@@ -264,24 +265,8 @@ function InlineReply({ contact }: { contact: Contact }) {
         return received.length > 0 ? received[received.length - 1] : null;
     }, [messages, contact.contact_id, profile?.id]);
 
-    // initializedRef prevents speaking the last pre-existing message when the
-    // conversation is first opened. TTS should only fire for genuinely NEW messages
-    // that arrive after the component is mounted and the history has loaded.
-    const initializedRef = useRef(false);
-    const prevIdRef = useRef<string | null>(null);
-    useEffect(() => {
-        if (!lastReply) return;
-        if (!initializedRef.current) {
-            // Silence the initial history load — just record the current last-message ID
-            initializedRef.current = true;
-            prevIdRef.current = lastReply.id;
-            return;
-        }
-        if (lastReply.id !== prevIdRef.current) {
-            prevIdRef.current = lastReply.id;
-            speak(lastReply.content);
-        }
-    }, [lastReply, speak]);
+    const historialListo = useChatStore((s) => s.historialDe === contact.contact_id);
+    useLeerMensajeNuevo(lastReply, historialListo, speak);
 
     if (!lastReply) {
         return <div className="flex-1 flex items-center text-sm font-bold text-white/50 italic px-4">Esperando mensaje...</div>;
@@ -315,21 +300,8 @@ function GroupInlineReply({ group }: { group: Group }) {
         return received.length > 0 ? received[received.length - 1] : null;
     }, [groupMessages, profile?.id]);
 
-    // Same initialization guard as InlineReply — suppress TTS for pre-existing messages
-    const initializedRef = useRef(false);
-    const prevIdRef = useRef<string | null>(null);
-    useEffect(() => {
-        if (!lastReply) return;
-        if (!initializedRef.current) {
-            initializedRef.current = true;
-            prevIdRef.current = lastReply.id;
-            return;
-        }
-        if (lastReply.id !== prevIdRef.current) {
-            prevIdRef.current = lastReply.id;
-            speak(lastReply.content);
-        }
-    }, [lastReply, speak]);
+    const historialListo = useGroupStore((s) => s.historialDe === group.id);
+    useLeerMensajeNuevo(lastReply, historialListo, speak);
 
     if (!lastReply) {
         return (
