@@ -98,22 +98,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     .maybeSingle();
 
                 if (dbProfile) {
-                    useProfileStore.setState({
-                        profile: {
-                            id:            user.id,
-                            display_name:  dbProfile.display_name,
-                            avatar_url:    dbProfile.avatar_url  ?? undefined,
-                            mode:          dbProfile.mode,
-                            color_theme:   dbProfile.color_theme  ?? 'blue',
-                            grid_columns:  dbProfile.grid_columns ?? 4,
-                            tts_enabled:   dbProfile.tts_enabled  ?? true,
-                            tts_rate:      dbProfile.tts_rate     ?? 1.0,
-                            tts_voice:     dbProfile.tts_voice    ?? undefined,
-                            created_at:    dbProfile.created_at,
-                            plan_type:     dbProfile.plan_type    ?? undefined,
-                        },
-                        isOnboarded: true,
-                    });
+                    // La fila entera, igual que al iniciar sesión: copiarla campo por campo perdía
+                    // user_type, y sin él el cuidador no ve «generar código» (BUG-19).
+                    useProfileStore.setState({ profile: dbProfile, isOnboarded: true });
                 }
                 // If no profile in DB → user is mid-onboarding. Leave isOnboarded=false
                 // so the route guard sends them to /onboarding to finish setup.
