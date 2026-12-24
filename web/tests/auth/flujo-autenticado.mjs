@@ -321,6 +321,38 @@ async function main() {
         const primera = await h.db.from('profiles').update({ user_type: 'companion' }).eq('id', h.id);
         record('P0-2: un perfil viejo sin tipo puede elegirlo una vez', !primera.error && (await verPerfil(h.id))?.user_type === 'companion', `error ${primera.error?.code}`);
 
+        // ── P0-3: borrar una cuenta no borra lo que la otra persona le escribió ────────────────
+        // q se va; l le escribió; m sólo recibió.
+        const q = await crearCuenta('q', 'companion'); usuarios.push(q);
+        const l = await crearCuenta('l', 'communicator'); usuarios.push(l);
+        const m = await crearCuenta('m', 'companion'); usuarios.push(m);
+        for (const u of [l, m]) await canjear(u, (await generar(q)).codes?.[0]);
+        await admin.from('contacts').update({ avatar_url: 'https://x.test/q.png' }).eq('contact_id', q.id);
+        for (const [de, a] of [[q, l], [l, q], [l, q], [q, m]]) await escribir(de, a);
+        const chat = async (u) => ((await u.db.from('messages').select('sender_id, receiver_id')).data ?? [])
+            .map((x) => (x.sender_id === u.id && x.receiver_id === q.id ? 'mío' : 'suyo')).sort().join();
+        const contactoQ = async (u) => (await u.db.from('contacts').select('id, custom_name, avatar_url').eq('contact_id', q.id)).data;
+        const antesL = await contactoQ(l);
+        record('P0-3 preparación: L y M tienen a Q de contacto; L ve 3 mensajes y M, 1',
+            antesL?.[0]?.custom_name === 'Q' && (await contactoQ(m))?.length === 1 && (await chat(l)) === 'mío,mío,suyo' && (await chat(m)) === 'suyo',
+            `contacto ${JSON.stringify(antesL)}, L ${await chat(l)}, M ${await chat(m)}`);
+
+        const eQ = await borrarCuenta(q);
+        record('se borra Q → L conserva sus 2 mensajes y los de Q se van', !eQ && (await chat(l)) === 'mío,mío', `error ${eQ?.message}, L ${await chat(l)}`);
+        const cL = await contactoQ(l);
+        record('se borra Q → L lo ve como «Cuenta eliminada», sin foto',
+            cL?.length === 1 && cL[0].custom_name === 'Cuenta eliminada' && cL[0].avatar_url === null, JSON.stringify(cL));
+        record('se borra Q → M, que no le escribió, se queda sin ese contacto', (await contactoQ(m))?.length === 0 && (await chat(m)) === '', `contacto ${JSON.stringify(await contactoQ(m))}`);
+        const mLQ = await escribir(l, q);
+        record('L→Q con la cuenta borrada → 42501', mLQ.error?.code === '42501', `error ${mLQ.error?.code ?? 'ninguno'}`);
+        const inventado = await escribir(l, { id: crypto.randomUUID() });
+        record('L→un id inventado → 42501', inventado.error?.code === '42501', `error ${inventado.error?.code ?? 'ninguno'}`);
+        const quita = await l.db.from('contacts').delete().eq('contact_id', q.id).select();
+        record('L puede quitar a la cuenta eliminada de su lista', quita.data?.length === 1, `error ${quita.error?.code}, filas ${quita.data?.length}`);
+        await borrarCuenta(l);
+        const { count: restosQ } = await admin.from('messages').select('id', { count: 'exact', head: true }).or(`sender_id.in.(${q.id},${l.id}),receiver_id.in.(${q.id},${l.id})`);
+        record('se borra también L → no queda ningún mensaje de los dos', restosQ === 0, `quedan ${restosQ}`);
+
         // Control: un token alterado no puede pasar por bueno.
         const r6 = await post('/api/cloudinary/sign', `${token.slice(0, -4)}xxxx`);
         record('token alterado → 401', r6.status === 401, `status ${r6.status}`);

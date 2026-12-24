@@ -99,12 +99,13 @@ interface ChatStore {
  * nombra la tabla y la política.
  *
  * Desde DEC-18, `messages_insert` rechaza con code '42501' (RLS) si no están vinculados: ni
- * contactos por código ni miembros de un mismo grupo. Es un caso esperado, no una falla.
+ * contactos por código ni miembros de un mismo grupo; también si la cuenta se borró (P0-3).
+ * Es un caso esperado, no una falla.
  * Cualquier otro code es una falla real (red, sesión vencida, base caída).
  */
 export function mensajeDeEnvio(e: unknown): string {
     if ((e as { code?: unknown } | null)?.code === '42501') {
-        return 'Todavía no están vinculados: pídele un código a esta persona o a su familia.';
+        return 'No están vinculados o la cuenta ya no existe. Para vincularse, pídele un código a esta persona o a su familia.';
     }
     return 'No se pudo enviar el mensaje. Inténtalo de nuevo.';
 }
