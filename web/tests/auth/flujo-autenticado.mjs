@@ -337,6 +337,19 @@ async function main() {
             antesL?.[0]?.custom_name === 'Q' && (await contactoQ(m))?.length === 1 && (await chat(l)) === 'mío,mío,suyo' && (await chat(m)) === 'suyo',
             `contacto ${JSON.stringify(antesL)}, L ${await chat(l)}, M ${await chat(m)}`);
 
+        // SEC-5: q recibió dos mensajes de l. Sólo puede marcarlos como leídos.
+        const deL = () => admin.from('messages').select('content, sender_id, read').eq('sender_id', l.id).eq('receiver_id', q.id);
+        const tocar = (cambio) => q.db.from('messages').update(cambio).eq('sender_id', l.id).eq('receiver_id', q.id);
+        const texto = await tocar({ content: 'alterado' });
+        const picto = await tocar({ pictograms: [{ id: 'x', label: 'alterado' }] });
+        const autor = await tocar({ sender_id: m.id });
+        const intactos = (await deL()).data;
+        record('SEC-5: el receptor reescribe el texto, los pictogramas o el autor → 42501',
+            [texto, picto, autor].every((x) => x.error?.code === '42501') && intactos?.length === 2 && intactos.every((x) => x.content === 'hola'),
+            `errores ${[texto, picto, autor].map((x) => x.error?.code ?? 'ninguno')}, ${JSON.stringify(intactos)}`);
+        const leido = await tocar({ read: true });
+        record('SEC-5: control, sigue pudiendo marcarlos como leídos', !leido.error && ((await deL()).data ?? []).filter((x) => x.read).length === 2, `error ${leido.error?.code}`);
+
         const eQ = await borrarCuenta(q);
         record('se borra Q → L conserva sus 2 mensajes y los de Q se van', !eQ && (await chat(l)) === 'mío,mío', `error ${eQ?.message}, L ${await chat(l)}`);
         const cL = await contactoQ(l);
@@ -345,6 +358,8 @@ async function main() {
         record('se borra Q → M, que no le escribió, se queda sin ese contacto', (await contactoQ(m))?.length === 0 && (await chat(m)) === '', `contacto ${JSON.stringify(await contactoQ(m))}`);
         const mLQ = await escribir(l, q);
         record('L→Q con la cuenta borrada → 42501', mLQ.error?.code === '42501', `error ${mLQ.error?.code ?? 'ninguno'}`);
+        const zombi = await tocar({ content: 'alterado' });
+        record('SEC-5: el token de Q, ya borrada, no reescribe lo de L → 42501', zombi.error?.code === '42501', `error ${zombi.error?.code ?? 'ninguno'}`);
         const inventado = await escribir(l, { id: crypto.randomUUID() });
         record('L→un id inventado → 42501', inventado.error?.code === '42501', `error ${inventado.error?.code ?? 'ninguno'}`);
         const quita = await l.db.from('contacts').delete().eq('contact_id', q.id).select();
