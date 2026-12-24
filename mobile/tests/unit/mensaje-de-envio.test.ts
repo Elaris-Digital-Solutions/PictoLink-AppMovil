@@ -8,7 +8,7 @@ describe('mensajeDeEnvio', () => {
 
     it('42501 (sin vínculo) explica qué hacer y no filtra el error', () => {
         const m = mensajeDeEnvio({ code: '42501', message: crudo });
-        expect(m).toBe('Todavía no están vinculados: pídele un código a esta persona o a su familia.');
+        expect(m).toBe('No están vinculados o la cuenta ya no existe. Para vincularse, pídele un código a esta persona o a su familia.');
     });
 
     it('cualquier otra falla da el genérico, nunca e.message', () => {
